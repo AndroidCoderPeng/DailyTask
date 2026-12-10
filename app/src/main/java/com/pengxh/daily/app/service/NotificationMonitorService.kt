@@ -271,8 +271,8 @@ class NotificationMonitorService : NotificationListenerService() {
                     append(
                         "消息渠道：${
                             when (type) {
-                                0 -> "QQ邮箱"
-                                1 -> "企业微信"
+                                0 -> "企业微信"
+                                1 -> "QQ邮箱"
                                 else -> "未配置"
                             }
                         }"
