@@ -22,12 +22,8 @@ fun String.isEmail(): Boolean {
     }
 }
 
-/**
- * 判断输入的是否是数字
- */
-fun String.isNumber(): Boolean {
-    val regex = Regex("([-+])?\\d+(\\.\\d+)?")
-    return matches(regex)
+fun String.hexToBytes(): ByteArray {
+    return this.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
 }
 
 fun String.getResponseHeader(): Pair<Int, String> {

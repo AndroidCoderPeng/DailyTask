@@ -2,6 +2,7 @@ package com.pengxh.daily.app.mqtt
 
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.pengxh.daily.app.extensions.hexToBytes
 import com.pengxh.daily.app.mqtt.codec.MqttCipher
 import com.pengxh.daily.app.mqtt.codec.MqttCounterStore
 import com.pengxh.daily.app.mqtt.codec.MqttFrame
@@ -45,14 +46,10 @@ object RemoteCommandDispatcher : MqttTransport.TransportListener {
         this.scope = scope
         this.roomId = roomId
         this.cipher = if (psk.isNotEmpty()) {
-            MqttCipher(hexToBytes(psk), roomId, MqttCounterStore())
+            MqttCipher(psk.hexToBytes(), roomId, MqttCounterStore())
         } else {
             null
         }
-    }
-
-    private fun hexToBytes(hex: String): ByteArray {
-        return hex.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
     }
 
     private fun execId(): String = AppConfig.loadString(Constant.MQTT_DEVICE_ID_KEY, "")
@@ -177,8 +174,13 @@ object RemoteCommandDispatcher : MqttTransport.TransportListener {
 
     private fun reply(frame: CommandFrame, state: String, text: String) {
         val receipt = CommandFrame.receipt(
-            from = execId(), to = frame.from, re = frame.cmdId,
-            state = state, text = text, ts = System.currentTimeMillis(), n = 0L
+            from = execId(),
+            to = frame.from,
+            re = frame.cmdId,
+            state = state,
+            text = text,
+            ts = System.currentTimeMillis(),
+            n = 0L
         )
         publishUp(receipt.toString())
     }
