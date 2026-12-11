@@ -66,7 +66,7 @@ class MqttBindingActivity : KotlinBaseActivity<ActivityMqttBindingBinding>() {
             addProperty("role", "executor")
             addProperty("broker", BROKER_URI)
         }.toString()
-        binding.qrImage.setImageBitmap(encodeQr(payload))
+        binding.qrImageView.setImageBitmap(encodeQr(payload))
     }
 
     private fun ensurePairing(): Pair<String, String> {

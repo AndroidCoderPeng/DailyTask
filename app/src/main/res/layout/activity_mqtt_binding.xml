@@ -18,7 +18,7 @@
         app:titleTextColor="@color/text_default_color" />
 
     <ImageView
-        android:id="@+id/qrImage"
+        android:id="@+id/qrImageView"
         android:layout_width="292dp"
         android:layout_height="292dp"
         android:layout_marginTop="@dimen/margin_4x"
