@@ -81,8 +81,6 @@ class ForegroundRunningService : Service() {
                         && AppConfig.loadString(Constant.LAST_RESET_DATE_KEY, "") != today
                         && AppConfig.loadBoolean(Constant.TASK_AUTO_RECYCLE_KEY, true))
         TaskScheduler.attach(serviceScope, shouldResumeTask)
-        // TODO临时联调用，配对实现后删除
-        AppConfig.saveString(Constant.MQTT_ROOM_ID_KEY, "debug-test-room")
         MqttTransport.start(
             this,
             serviceScope,

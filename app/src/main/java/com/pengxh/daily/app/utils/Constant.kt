@@ -60,6 +60,7 @@ object Constant {
     const val MQTT_DEVICE_ID_KEY = "MQTT_DEVICE_ID_KEY"      // 本机稳定标识，clientId 派生用，首次启动生成
     const val MQTT_BROKER_USERNAME_KEY = "MQTT_BROKER_USERNAME_KEY"
     const val MQTT_BROKER_PASSWORD_KEY = "MQTT_BROKER_PASSWORD_KEY"
+    const val MQTT_COUNTER_KEY = "MQTT_COUNTER_KEY"
 
     // ============================================================
     // 消息指令

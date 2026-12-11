@@ -109,6 +109,13 @@ object AppConfig {
 
     fun saveLong(key: String, value: Long) = sp.edit { putLong(key, value) }
 
+    /**
+     * 同步落盘写 Long。仅用于 nonce 计数器这类"丢失即安全事故"的值，
+     * 普通配置不要用它（commit 阻塞主线程）。
+     * */
+    fun saveLongSync(key: String, value: Long) = sp.edit(true) { putLong(key, value) }
+
+
     fun loadFloat(key: String, def: Float): Float = sp.getFloat(key, def)
 
     fun saveFloat(key: String, value: Float) = sp.edit { putFloat(key, value) }
