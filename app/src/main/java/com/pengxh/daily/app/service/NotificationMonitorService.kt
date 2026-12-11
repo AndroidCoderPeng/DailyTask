@@ -113,9 +113,7 @@ class NotificationMonitorService : NotificationListenerService() {
                 TaskScheduler.notifyClockIn(sbn.postTime)
                 emitMonitorEvent(MonitorEvent.ClockInSuccess)
                 "即将发送通知邮件，请注意查收".show(this)
-                val messageTitle =
-                    AppConfig.loadString(Constant.MESSAGE_TITLE_KEY, "打卡结果通知")
-                MessageDispatcher.sendMessage(title.ifBlank { messageTitle }, notice)
+                MessageDispatcher.sendMessage("", notice)
             }
         }
 
@@ -271,8 +269,8 @@ class NotificationMonitorService : NotificationListenerService() {
                     append(
                         "消息渠道：${
                             when (type) {
-                                0 -> "QQ邮箱"
-                                1 -> "企业微信"
+                                0 -> "企业微信"
+                                1 -> "QQ邮箱"
                                 else -> "未配置"
                             }
                         }"

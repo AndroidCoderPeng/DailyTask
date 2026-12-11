@@ -144,7 +144,7 @@ object MessageDispatcher {
                 val authCode = obj.get("authCode").asString
                 val inbox = obj.get("inbox").asString
                 EmailManager.sendEmail(
-                    title,
+                    finalTitle,
                     fullContent,
                     outbox,
                     authCode,
