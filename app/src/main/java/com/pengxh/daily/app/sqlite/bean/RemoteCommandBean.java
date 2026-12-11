@@ -10,11 +10,13 @@ public class RemoteCommandBean {
     @NonNull
     private String cmdId = "";//指令唯一 ID，去重主键
 
-    private String cmd;//命令枚举
+    @NonNull
+    private String cmd = "";//命令枚举
 
     private String argsJson;//命令参数 JSON，可为空
 
-    private String state;//ACKED / RUNNING / SUCCESS / FAILED / UNSUPPORTED / DENIED
+    @NonNull
+    private String state = "";//ACKED / RUNNING / SUCCESS / FAILED / UNSUPPORTED / DENIED
 
     private long receivedAt;//收到指令的时间戳
 
