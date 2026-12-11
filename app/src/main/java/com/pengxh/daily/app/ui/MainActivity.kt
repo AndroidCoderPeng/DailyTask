@@ -174,7 +174,7 @@ class MainActivity : KotlinBaseActivity<ActivityMainBinding>() {
                     showActionSheet(R.layout.sheet_add_task) { view, dialog ->
                         val timePicker = view.findViewById<TimeWheelLayout>(R.id.timePicker)
                         view.findViewById<MaterialButton>(R.id.confirmButton).setOnClickListener {
-                            val time = String.Companion.format(
+                            val time = String.format(
                                 Locale.CHINA, "%02d:%02d:%02d",
                                 timePicker.selectedHour,
                                 timePicker.selectedMinute,
@@ -565,7 +565,7 @@ class MainActivity : KotlinBaseActivity<ActivityMainBinding>() {
             val timePicker = view.findViewById<TimeWheelLayout>(R.id.timePicker)
             timePicker.setDefaultValue(item.time.toTimeEntity())
             view.findViewById<MaterialButton>(R.id.confirmButton).setOnClickListener {
-                val time = String.Companion.format(
+                val time = String.format(
                     Locale.CHINA, "%02d:%02d:%02d",
                     timePicker.selectedHour,
                     timePicker.selectedMinute,

@@ -54,7 +54,7 @@ flowchart TB
 
 subgraph CLOUD["第三方托管（不自建）"]
 MQTT["MQTT Broker
-        broker-cn.emqx.io
+        broker.emqx.io
 TLS 8883 / WSS 8084"]
 end
 
@@ -98,7 +98,7 @@ MQTT -. " ⑥ 订阅即得最新状态" .-> C_TR
 2. 控制端展示二维码，内容为：
    ```json
    { "v":1, "roomId":"…", "psk":"…", "ctlId":"…", "role":"control",
-     "broker":"ssl://broker-cn.emqx.io:8883" }
+     "broker":"ssl://broker.emqx.io:8883" }
    ```
    使用 Serverless 时额外携带该实例的 `username` / `password`。
 3. 受控端扫码 → 保存绑定与角色 `executor`，生成 `execId`，连接 Broker 后发布 `up/hello`：
@@ -326,12 +326,16 @@ AAD = v ‖ from ‖ to ‖ cmdId ‖ n ‖ ts
 
 ### 7.1 端点候选
 
-| 顺位 | 端点                                       | 适用场景                        |
-|----|------------------------------------------|-----------------------------|
-| 1  | `ssl://broker-cn.emqx.io:8883`           | 默认，国内节点延迟最低                 |
-| 2  | `wss://broker-cn.emqx.io:8084/mqtt`      | 8883 被拦时（443 系 WSS）         |
-| 3  | `wss://mqtt.eclipseprojects.io:443/mqtt` | 仅放行 80/443 的企业网；线路质量较差，只作兜底 |
-| 4  | 邮件（IMAPS/SMTP）                           | 前三者全不可用时人工兜底，**v1 不实现**     |
+| 顺位 | 端点                                       | 适用场景                      |
+|----|------------------------------------------|---------------------------|
+| 1  | `ssl://broker.emqx.io:8883`              | 默认，全球公共实例                 |
+| 2  | `wss://broker.emqx.io:8084/mqtt`         | 8883 被拦时（WSS）             |
+| 3  | `wss://mqtt.eclipseprojects.io:443/mqtt` | 仅放行 80/443 的企业网；境外节点，只作兜底 |
+| 4  | 邮件（IMAPS/SMTP）                           | 前三者全不可用时人工兜底，**v1 不实现**   |
+
+> **不要使用 `broker-cn.emqx.io`**：该域名在国内公共 DNS 已无 A 记录（实测 AliDNS UDP/TCP 均返回空），
+> 运营商 DNS 对其返回污染 IP（Facebook/Verisign 段），客户端会连到假地址后永远超时。
+> 生产环境按第 9 节迁移到 EMQX Serverless 实例，只改配置不改代码。
 
 切换规则：单端点连接超时 10 秒或握手失败 → 顺位下移；成功后记住该端点并优先使用；连续 3
 次失败重新从头轮询。每次切换都记日志，便于定位公司网策略。
@@ -438,8 +442,8 @@ implementation 'org.eclipse.paho:org.eclipse.paho.client.mqttv3:1.2.5'  // 约 2
 
 ```kotlin
 private val endpoints = listOf(
-    "ssl://broker-cn.emqx.io:8883",
-    "wss://broker-cn.emqx.io:8084/mqtt",
+    "ssl://broker.emqx.io:8883",
+    "wss://broker.emqx.io:8084/mqtt",
     "wss://mqtt.eclipseprojects.io:443/mqtt"
 )
 
