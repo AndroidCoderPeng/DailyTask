@@ -48,7 +48,9 @@ class DailyTaskApplication : Application() {
         MessageDispatcher.initialize(this)
         LogFileManager.initLogFile(this)
 
-        dataBase = databaseBuilder(this, DailyTaskDataBase::class.java, "DailyTask.db").build()
+        dataBase = databaseBuilder(this, DailyTaskDataBase::class.java, "DailyTask.db")
+            .addMigrations(DailyTaskDataBase.MIGRATION_1_2)
+            .build()
 
         ChinaHolidayManager.updateChinaHolidayData()
 
