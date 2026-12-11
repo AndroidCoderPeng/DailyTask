@@ -127,7 +127,8 @@ class MqttBindingActivity : KotlinBaseActivity<ActivityMqttBindingBinding>() {
         val psk = randomHex(32)
         AppConfig.saveString(Constant.MQTT_ROOM_ID_KEY, roomId)
         AppConfig.saveString(Constant.MQTT_PSK_KEY, psk)
-        LogFileManager.writeLog("重置配对凭据 roomId = $roomId")
+        AppConfig.saveBoolean(Constant.MQTT_PAIRED_KEY, false)   // 通道凭据已轮换，旧配对作废
+        LogFileManager.writeLog("重置配对凭据 roomId=$roomId")
         renderQrCode()
     }
 }

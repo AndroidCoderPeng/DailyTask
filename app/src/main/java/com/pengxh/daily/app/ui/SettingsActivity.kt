@@ -692,9 +692,15 @@ class SettingsActivity : KotlinBaseActivity<ActivitySettingsBinding>() {
 
         syncingSwitchState = true
         try {
-            binding.mqttBindingItem.rightTextView.text =
-                if (AppConfig.loadString(Constant.MQTT_ROOM_ID_KEY, "").isEmpty())
-                    "未绑定" else "已绑定"
+            val paired = AppConfig.loadBoolean(Constant.MQTT_PAIRED_KEY, false)
+            binding.mqttBindingItem.rightTextView.text = if (paired) "已配对" else "未配对"
+            binding.mqttBindingItem.rightTextView.setTextColor(
+                if (paired) {
+                    getColor(R.color.theme_color)
+                } else {
+                    getColor(R.color.text_secondary_color)
+                }
+            )
             binding.gestureItem.switchView.isChecked =
                 AppConfig.loadBoolean(Constant.GESTURE_DETECTOR_KEY, true)
             binding.backHomeItem.switchView.isChecked =
