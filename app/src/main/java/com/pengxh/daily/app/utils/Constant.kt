@@ -61,6 +61,7 @@ object Constant {
     const val MQTT_BROKER_USERNAME_KEY = "MQTT_BROKER_USERNAME_KEY"
     const val MQTT_BROKER_PASSWORD_KEY = "MQTT_BROKER_PASSWORD_KEY"
     const val MQTT_COUNTER_KEY = "MQTT_COUNTER_KEY"
+    const val MQTT_PSK_KEY = "MQTT_PSK_KEY" // 通道密钥，绑定页首次生成
 
     // ============================================================
     // 消息指令

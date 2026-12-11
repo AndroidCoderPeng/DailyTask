@@ -357,6 +357,9 @@ class SettingsActivity : KotlinBaseActivity<ActivitySettingsBinding>() {
         }
 
         // ================== 行为偏好 ==================
+        binding.mqttBindingItem.setOnClickListener {
+            navigatePageTo<MqttBindingActivity>()
+        }
         binding.gestureItem.switchView.setOnCheckedChangeListener { _, isChecked ->
             if (syncingSwitchState) {
                 return@setOnCheckedChangeListener
@@ -460,11 +463,11 @@ class SettingsActivity : KotlinBaseActivity<ActivitySettingsBinding>() {
      * */
     private fun showTargetAppSheet(restrictToDingDing: Boolean) {
         showActionSheet(R.layout.sheet_select_target_app) { view, dialog ->
-            val items = listOf(
-                view.findViewById<SettingItemView>(R.id.ddItemView),
-                view.findViewById<SettingItemView>(R.id.wxItemView),
-                view.findViewById<SettingItemView>(R.id.fsItemView),
-                view.findViewById<SettingItemView>(R.id.ydItemView)
+            val items: List<SettingItemView> = listOf(
+                view.findViewById(R.id.ddItemView),
+                view.findViewById(R.id.wxItemView),
+                view.findViewById(R.id.fsItemView),
+                view.findViewById(R.id.ydItemView)
             )
             val switches = items.map { it.switchView }
 
@@ -689,6 +692,9 @@ class SettingsActivity : KotlinBaseActivity<ActivitySettingsBinding>() {
 
         syncingSwitchState = true
         try {
+            binding.mqttBindingItem.rightTextView.text =
+                if (AppConfig.loadString(Constant.MQTT_ROOM_ID_KEY, "").isEmpty())
+                    "未绑定" else "已绑定"
             binding.gestureItem.switchView.isChecked =
                 AppConfig.loadBoolean(Constant.GESTURE_DETECTOR_KEY, true)
             binding.backHomeItem.switchView.isChecked =

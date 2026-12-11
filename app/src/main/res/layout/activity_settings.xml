@@ -193,6 +193,15 @@
                     android:showDividers="middle">
 
                     <com.pengxh.daily.app.widget.SettingItemView
+                        android:id="@+id/mqttBindingItem"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:itemDesc="生成二维码，供指令端扫码绑定"
+                        app:itemIcon="@drawable/ic_setting_qr"
+                        app:itemRightType="text"
+                        app:itemTitle="设备绑定" />
+
+                    <com.pengxh.daily.app.widget.SettingItemView
                         android:id="@+id/gestureItem"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"

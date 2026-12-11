@@ -141,4 +141,6 @@ dependencies {
     testImplementation 'junit:junit:4.13.2'
     // mqtt
     implementation 'org.eclipse.paho:org.eclipse.paho.client.mqttv3:1.2.5'
+    // 二维码生成
+    implementation 'com.google.zxing:core:3.5.3'
 }
