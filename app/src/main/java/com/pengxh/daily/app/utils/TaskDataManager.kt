@@ -13,14 +13,14 @@ import com.pengxh.daily.app.sqlite.bean.DailyTaskBean
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-class TaskDataManager() {
+class TaskDataManager {
 
     private val gson by lazy { Gson() }
     private val taskTimePattern by lazy {
         Regex("""^([01]\d|2[0-3]):[0-5]\d:[0-5]\d$""")
     }
 
-    suspend fun importTasks(json: String): ImportResult {
+    fun importTasks(json: String): ImportResult {
         return try {
             val type = object : TypeToken<ExportDataModel>() {}.type
             val config = gson.fromJson<ExportDataModel>(json, type)

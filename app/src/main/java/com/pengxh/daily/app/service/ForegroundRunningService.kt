@@ -14,11 +14,11 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.pengxh.daily.app.R
 import com.pengxh.daily.app.mqtt.MqttTransport
+import com.pengxh.daily.app.mqtt.RemoteCommandDispatcher
 import com.pengxh.daily.app.utils.AppConfig
 import com.pengxh.daily.app.utils.Constant
 import com.pengxh.daily.app.utils.DailyResetAlarmScheduler
 import com.pengxh.daily.app.utils.Key
-import com.pengxh.daily.app.utils.LogFileManager
 import com.pengxh.daily.app.utils.MessageDispatcher
 import com.pengxh.daily.app.utils.TaskScheduler
 import kotlinx.coroutines.CoroutineScope
@@ -28,7 +28,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
-import org.eclipse.paho.client.mqttv3.MqttMessage
 import java.util.Calendar
 import java.util.Locale
 
@@ -81,23 +80,12 @@ class ForegroundRunningService : Service() {
                         && AppConfig.loadString(Constant.LAST_RESET_DATE_KEY, "") != today
                         && AppConfig.loadBoolean(Constant.TASK_AUTO_RECYCLE_KEY, true))
         TaskScheduler.attach(serviceScope, shouldResumeTask)
-        MqttTransport.start(
-            this,
-            serviceScope,
-            AppConfig.loadString(Constant.MQTT_ROOM_ID_KEY, ""),
-            object : MqttTransport.TransportListener {
-                override fun onConnected() {
 
-                }
+        val mqttRoomId = AppConfig.loadString(Constant.MQTT_ROOM_ID_KEY, "")
+        val mqttPsk = AppConfig.loadString(Constant.MQTT_PSK_KEY, "")
+        RemoteCommandDispatcher.attach(serviceScope, mqttRoomId, mqttPsk)
+        MqttTransport.start(this, serviceScope, mqttRoomId, RemoteCommandDispatcher)
 
-                override fun onMessageArrived(topic: String, message: MqttMessage) {
-                    LogFileManager.writeLog("收到消息 $topic，${message.payload.size} 字节")
-                }
-
-                override fun onConnectionLost() {
-
-                }
-            })
         checkAndTriggerReset()
         DailyResetAlarmScheduler.schedule(this)
 

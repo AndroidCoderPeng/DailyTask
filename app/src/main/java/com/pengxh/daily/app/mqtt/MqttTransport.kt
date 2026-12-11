@@ -213,6 +213,24 @@ object MqttTransport {
         return id
     }
 
+    /**
+     * 发布密文载荷（QoS 1，不 retained）。未连接或发布超时返回 false，
+     */
+    fun publish(topic: String, payload: ByteArray, qos: Int = 1): Boolean {
+        val c = client ?: return false
+        return try {
+            val message = MqttMessage(payload).apply {
+                this.qos = qos
+                isRetained = false
+            }
+            c.publish(topic, message).waitForCompletion(CONNECT_TIMEOUT_MILLIS)
+            true
+        } catch (e: Exception) {
+            LogFileManager.writeLog("发布失败 $topic，${e::class.simpleName}: ${e.message}")
+            false
+        }
+    }
+
     fun stop(context: Context) {
         started = false
         reconnectJob?.cancel()
