@@ -8,9 +8,9 @@ import junit.framework.TestCase.assertTrue
 import org.junit.Test
 
 class FrameDecoderTest {
-    private fun rawDataBytes(seq: Int, total: Int): ByteArray {
+    private fun rawChunkBytes(seq: Int, total: Int): ByteArray {
         val bytes = ByteArray(22) // 1(type) + 16(msgId) + 2(seq) + 2(total) + 1(payload)
-        bytes[0] = MqttFrame.TYPE_DATA.toByte()
+        bytes[0] = MqttFrame.TYPE_CHUNK.toByte()
         bytes[17] = ((seq shr 8) and 0xFF).toByte()
         bytes[18] = (seq and 0xFF).toByte()
         bytes[19] = ((total shr 8) and 0xFF).toByte()
@@ -19,21 +19,21 @@ class FrameDecoderTest {
     }
 
     @Test
-    fun controlFrameRoundTrip() {
+    fun messageFrameRoundTrip() {
         val json = """{"cmd":"STATUS","cmdId":"01J8Z3K4Q9"}"""
-        val parsed = FrameDecoder.decode(MqttFrame.buildControl(json)) as MqttFrame.CommandFrame
+        val parsed = FrameDecoder.decode(MqttFrame.buildMessage(json)) as MqttFrame.Message
         assertEquals(json, parsed.json)
     }
 
     @Test
-    fun dataFrameRoundTrip() {
+    fun chunkFrameRoundTrip() {
         val msgId = ByteArray(16) { it.toByte() }
         val payload = ByteArray(5) { (it + 1).toByte() }
         val parsed = FrameDecoder.decode(
-            MqttFrame.buildData(
+            MqttFrame.buildChunk(
                 msgId, 0, 3, payload
             )
-        ) as MqttFrame.DataFrame
+        ) as MqttFrame.Chunk
         assertTrue(msgId.contentEquals(parsed.msgId))
         assertEquals(0, parsed.seq)
         assertEquals(3, parsed.total)
@@ -43,15 +43,15 @@ class FrameDecoderTest {
     @Test
     fun bigEndianSeqAndTotalRoundTrip() {
         val parsed = FrameDecoder.decode(
-            MqttFrame.buildData(ByteArray(16), 65534, 65535, ByteArray(1))
-        ) as MqttFrame.DataFrame
+            MqttFrame.buildChunk(ByteArray(16), 65534, 65535, ByteArray(1))
+        ) as MqttFrame.Chunk
         assertEquals(65534, parsed.seq)
         assertEquals(65535, parsed.total)
     }
 
     @Test
     fun seqBeyondTotalReturnsNull() {
-        assertNull(FrameDecoder.decode(rawDataBytes(seq = 1, total = 1)))
+        assertNull(FrameDecoder.decode(rawChunkBytes(seq = 1, total = 1)))
     }
 
     @Test
@@ -61,7 +61,7 @@ class FrameDecoderTest {
         assertNull(
             FrameDecoder.decode(
                 byteArrayOf(
-                    MqttFrame.TYPE_DATA.toByte(),
+                    MqttFrame.TYPE_CHUNK.toByte(),
                     1,
                     2
                 )
@@ -69,7 +69,7 @@ class FrameDecoderTest {
         ) // truncated header
         assertNull(
             FrameDecoder.decode(
-                rawDataBytes(
+                rawChunkBytes(
                     seq = 0,
                     total = 0
                 )

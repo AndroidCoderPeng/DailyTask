@@ -56,7 +56,7 @@ object Constant {
     // ============================================================
     // MQTT 配置
     // ============================================================
-    const val MQTT_ROOM_ID_KEY = "MQTT_ROOM_ID_KEY"          // 配对房间 ID，扫码后写入，未配对为空
+    const val MQTT_ROOM_ID_KEY = "MQTT_ROOM_ID_KEY"          // 配对房间 ID，绑定页首次生成，重装前不变
     const val MQTT_DEVICE_ID_KEY = "MQTT_DEVICE_ID_KEY"      // 本机稳定标识，clientId 派生用，首次启动生成
     const val MQTT_BROKER_USERNAME_KEY = "MQTT_BROKER_USERNAME_KEY"
     const val MQTT_BROKER_PASSWORD_KEY = "MQTT_BROKER_PASSWORD_KEY"

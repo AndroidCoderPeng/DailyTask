@@ -24,29 +24,29 @@ class MqttCipherTest {
     private val up = Direction.UP
 
     @Test
-    fun sealAndOpenControlFrameRoundTrip() {
+    fun sealAndOpenMessageFrameRoundTrip() {
         val sender = newCipher()
         val receiver = newCipher()
         val json = """{"cmd":"STATUS","cmdId":"01J8Z3K4Q9"}"""
         val opened =
             receiver.open(
-                sender.seal(MqttFrame.buildControl(json), down),
+                sender.seal(MqttFrame.buildMessage(json), down),
                 down
-            ) as MqttFrame.CommandFrame
+            ) as MqttFrame.Message
         assertEquals(json, opened.json)
     }
 
     @Test
-    fun sealAndOpenDataFrameRoundTrip() {
+    fun sealAndOpenChunkFrameRoundTrip() {
         val sender = newCipher()
         val receiver = newCipher()
         val msgId = ByteArray(16) { it.toByte() }
         val payload = ByteArray(3) { 9 }
-        val frame = MqttFrame.buildData(msgId, 0, 2, payload)
-        val opened = receiver.open(sender.seal(frame, down), down) as MqttFrame.DataFrame
+        val frame = MqttFrame.buildChunk(msgId, 0, 2, payload)
+        val opened = receiver.open(sender.seal(frame, down), down) as MqttFrame.Chunk
         assertArrayEquals(
             frame,
-            MqttFrame.buildData(opened.msgId, opened.seq, opened.total, opened.payload)
+            MqttFrame.buildChunk(opened.msgId, opened.seq, opened.total, opened.payload)
         )
     }
 
@@ -54,7 +54,7 @@ class MqttCipherTest {
     fun tamperedHeaderFailsToOpen() {
         val sender = newCipher()
         val receiver = newCipher()
-        val envelope = sender.seal(MqttFrame.buildControl("{}"), down)
+        val envelope = sender.seal(MqttFrame.buildMessage("{}"), down)
         val tampered = envelope.copyOf().also { it[3] = (it[3].toInt() xor 0x01).toByte() }
         assertNull(receiver.open(tampered, down))
     }
@@ -63,7 +63,7 @@ class MqttCipherTest {
     fun tamperedCiphertextFailsToOpen() {
         val sender = newCipher()
         val receiver = newCipher()
-        val envelope = sender.seal(MqttFrame.buildControl("{}"), down)
+        val envelope = sender.seal(MqttFrame.buildMessage("{}"), down)
         val tampered = envelope.copyOf().also {
             it[envelope.size - 1] = (it[envelope.size - 1].toInt() xor 0x01).toByte()
         }
@@ -74,7 +74,7 @@ class MqttCipherTest {
     fun wrongDirectionKeyFailsToOpen() {
         val sender = newCipher()
         val receiver = newCipher()
-        val envelope = sender.seal(MqttFrame.buildControl("hi"), down)
+        val envelope = sender.seal(MqttFrame.buildMessage("hi"), down)
         assertNull(receiver.open(envelope, up)) // 用 up 方向的密钥解 down 的封套必败
     }
 
@@ -82,7 +82,7 @@ class MqttCipherTest {
     fun duplicateEnvelopeRejected() {
         val sender = newCipher()
         val receiver = newCipher()
-        val envelope = sender.seal(MqttFrame.buildControl("1"), down)
+        val envelope = sender.seal(MqttFrame.buildMessage("1"), down)
         assertNotNull(receiver.open(envelope, down))
         assertNull(receiver.open(envelope, down))
     }
@@ -91,7 +91,7 @@ class MqttCipherTest {
     fun envelopeOlderThanWindowRejected() {
         val sender = newCipher(window = 4)
         val receiver = newCipher(window = 4)
-        val envelopes = (1..6).map { sender.seal(MqttFrame.buildControl(it.toString()), down) }
+        val envelopes = (1..6).map { sender.seal(MqttFrame.buildMessage(it.toString()), down) }
         assertNotNull(receiver.open(envelopes[5], down))  // n=6，lastN 推进到 6
         assertNull(receiver.open(envelopes[0], down))     // n=1 <= 6-4，超出窗口
         assertNotNull(receiver.open(envelopes[3], down))  // n=4 在窗口内且未见 → 乱序放行
