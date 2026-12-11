@@ -460,11 +460,11 @@ class SettingsActivity : KotlinBaseActivity<ActivitySettingsBinding>() {
      * */
     private fun showTargetAppSheet(restrictToDingDing: Boolean) {
         showActionSheet(R.layout.sheet_select_target_app) { view, dialog ->
-            val items = listOf(
-                view.findViewById<SettingItemView>(R.id.ddItemView),
-                view.findViewById<SettingItemView>(R.id.wxItemView),
-                view.findViewById<SettingItemView>(R.id.fsItemView),
-                view.findViewById<SettingItemView>(R.id.ydItemView)
+            val items: List<SettingItemView> = listOf(
+                view.findViewById(R.id.ddItemView),
+                view.findViewById(R.id.wxItemView),
+                view.findViewById(R.id.fsItemView),
+                view.findViewById(R.id.ydItemView)
             )
             val switches = items.map { it.switchView }
 

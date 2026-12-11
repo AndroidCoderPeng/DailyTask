@@ -7,6 +7,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.provider.Settings
+import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -56,9 +57,15 @@ import com.pengxh.daily.app.vm.MainViewModel
 import com.pengxh.daily.app.widget.ChainLineDecoration
 import com.pengxh.daily.app.widget.DeletableEditText
 import com.pengxh.daily.app.widget.SettingItemView
+import dadb.AdbException
+import dadb.AdbKeyPair
+import dadb.Dadb
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import okhttp3.Dispatcher
+import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
@@ -66,6 +73,8 @@ import java.util.Locale
 class MainActivity : KotlinBaseActivity<ActivityMainBinding>() {
 
     private val permissionContract = ActivityResultContracts.StartActivityForResult()
+    private val privateKeyFile by lazy { File(filesDir, "adbkey") }
+    private val publicKeyFile by lazy { File(filesDir, "adbkey.pub") }
     private val insetsController by lazy {
         WindowCompat.getInsetsController(window, binding.rootView)
     }
@@ -92,6 +101,30 @@ class MainActivity : KotlinBaseActivity<ActivityMainBinding>() {
 
     private val overlayPermissionLauncher = registerForActivityResult(permissionContract) {
         startFloatingWindowService()
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val keyPair = AdbKeyPair.read(privateKeyFile, publicKeyFile)
+                Dadb.create("127.0.0.1", 5555, keyPair).use {
+                    val response = it.shell("echo ok")
+                    if (response.exitCode == 0 && response.output.trim() == "ok") {
+                        val response = it.shell("pm list packages -3")
+                        val packageNames = response.output.lines()
+                            .filter { line -> line.startsWith("package:") }
+                            .map { line -> line.removePrefix("package:").trim() }
+                            .filter { line -> line.isNotEmpty() }
+                        packageNames.forEach { packageName ->
+                            Log.d("kTag", "Installed package: $packageName")
+                        }
+                    } else {
+                        LogFileManager.writeLog("连接失败，exitCode=${response.exitCode}, output=${response.output}")
+                    }
+                }
+            } catch (e: AdbException) {
+                LogFileManager.writeLog("传输失败: ${e.message}")
+            } catch (e: Exception) {
+                LogFileManager.writeLog("其他错误: ${e.message}")
+            }
+        }
     }
 
     override fun initViewBinding(): ActivityMainBinding {
@@ -125,9 +158,13 @@ class MainActivity : KotlinBaseActivity<ActivityMainBinding>() {
         )
     }
 
-    private fun isMaskModeOn(): Boolean = AppConfig.loadInt(Constant.REMOTE_MASK_MODE_KEY, 1) == 1
+    private fun isMaskModeOn(): Boolean = AppConfig.loadInt(Constant.REMOTE_MASK_MODE_KEY, -1) == 1
 
     override fun initOnCreate(savedInstanceState: Bundle?) {
+        if (!privateKeyFile.exists()) {
+            AdbKeyPair.generate(privateKeyFile, publicKeyFile)
+        }
+
         binding.contentView.background = WatermarkDrawable(this, DailyTask.getWatermarkText())
         binding.recyclerView.adapter = dailyTaskAdapter
         binding.recyclerView.addItemDecoration(ChainLineDecoration(this))
@@ -174,7 +211,7 @@ class MainActivity : KotlinBaseActivity<ActivityMainBinding>() {
                     showActionSheet(R.layout.sheet_add_task) { view, dialog ->
                         val timePicker = view.findViewById<TimeWheelLayout>(R.id.timePicker)
                         view.findViewById<MaterialButton>(R.id.confirmButton).setOnClickListener {
-                            val time = String.Companion.format(
+                            val time = String.format(
                                 Locale.CHINA, "%02d:%02d:%02d",
                                 timePicker.selectedHour,
                                 timePicker.selectedMinute,
@@ -565,7 +602,7 @@ class MainActivity : KotlinBaseActivity<ActivityMainBinding>() {
             val timePicker = view.findViewById<TimeWheelLayout>(R.id.timePicker)
             timePicker.setDefaultValue(item.time.toTimeEntity())
             view.findViewById<MaterialButton>(R.id.confirmButton).setOnClickListener {
-                val time = String.Companion.format(
+                val time = String.format(
                     Locale.CHINA, "%02d:%02d:%02d",
                     timePicker.selectedHour,
                     timePicker.selectedMinute,

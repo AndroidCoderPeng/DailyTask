@@ -139,4 +139,5 @@ dependencies {
     implementation 'com.github.bumptech.glide:glide:4.16.0'
     // 单元测试
     testImplementation 'junit:junit:4.13.2'
+    implementation 'dev.mobile:dadb:2.0.0'
 }
