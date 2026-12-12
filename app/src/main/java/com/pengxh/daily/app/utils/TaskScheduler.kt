@@ -401,6 +401,7 @@ object TaskScheduler {
                 Constant.WAIT_TIME_KEY, Constant.DEFAULT_WAIT_TIME
             )
             val killAfterTask = AppConfig.loadBoolean(Constant.KILL_TARGET_APP_KEY, false)
+            var capturedImagePath: String? = null
 
             val clockInSignal = CompletableDeferred<Unit>()
             var timeoutJob: Job? = null
@@ -457,7 +458,7 @@ object TaskScheduler {
                 when (result) {
                     TaskOutcome.TIMEOUT -> {
                         // a. 截屏落盘（红线：先截屏后 kill）；null（失败）归一为 ""
-                        val imagePath = AdbExecutor.captureScreen() ?: ""
+                        capturedImagePath = AdbExecutor.captureScreen()
 
                         // b. 善后 kill
                         if (killAfterTask) {
@@ -468,13 +469,16 @@ object TaskScheduler {
                         _returnToApp.tryEmit(Unit)
 
                         // d. 发结果
-                        if (imagePath.isEmpty()) {
+                        val imagePath = capturedImagePath
+                        if (imagePath == null) {
                             MessageDispatcher.sendMessage(
                                 "任务执行结果通知", "Adb 截屏失败，无法获取图像"
                             )
                         } else {
                             MessageDispatcher.sendAttachmentMessage(
-                                "任务执行结果通知", "任务执行结果见附件", imagePath
+                                "任务执行结果通知",
+                                "任务已执行完成，打卡结果请查看截图自行确认",
+                                imagePath
                             )
                         }
                     }
@@ -512,7 +516,9 @@ object TaskScheduler {
             }
 
             // ====== 阶段 3：回到主界面，处理结果 ======
-            if (outcome == TaskOutcome.SUCCESS) {
+            val taskSuccess = outcome == TaskOutcome.SUCCESS
+                    || (outcome == TaskOutcome.TIMEOUT && resultSource == 1 && capturedImagePath != null)
+            if (taskSuccess) {
                 successCount++
             } else {
                 failureCount++
