@@ -15,7 +15,7 @@ import com.pengxh.daily.app.adapter.ViewHolder
 import com.pengxh.daily.app.base.KotlinBaseActivity
 import com.pengxh.daily.app.databinding.ActivityQuestionAndAnswerBinding
 import com.pengxh.daily.app.extensions.readAssetsFile
-import com.pengxh.daily.app.model.QuestionAnAnswerModel
+import com.pengxh.daily.app.model.QuestionAnAnswer
 import com.pengxh.daily.app.utils.HtmlRenderEngine
 
 class QuestionAndAnswerActivity : KotlinBaseActivity<ActivityQuestionAndAnswerBinding>() {
@@ -30,13 +30,13 @@ class QuestionAndAnswerActivity : KotlinBaseActivity<ActivityQuestionAndAnswerBi
         binding.marqueeView.requestFocus()
 
         val assetsFile = readAssetsFile("QuestionAndAnswer.json")
-        val dataRows = gson.fromJson<MutableList<QuestionAnAnswerModel>>(
-            assetsFile, object : TypeToken<MutableList<QuestionAnAnswerModel>>() {}.type
+        val dataRows = gson.fromJson<MutableList<QuestionAnAnswer>>(
+            assetsFile, object : TypeToken<MutableList<QuestionAnAnswer>>() {}.type
         )
         binding.recyclerView.adapter = object :
-            NormalRecyclerAdapter<QuestionAnAnswerModel>(R.layout.item_q_a_rv_l, dataRows) {
+            NormalRecyclerAdapter<QuestionAnAnswer>(R.layout.item_q_a_rv_l, dataRows) {
             override fun convertView(
-                viewHolder: ViewHolder, position: Int, item: QuestionAnAnswerModel
+                viewHolder: ViewHolder, position: Int, item: QuestionAnAnswer
             ) {
                 viewHolder.setText(R.id.questionView, "${position + 1}、${item.question}")
                 val textView = viewHolder.getView<TextView>(R.id.answerView)

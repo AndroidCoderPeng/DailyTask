@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     app:cardBackgroundColor="@color/white"
@@ -21,9 +22,8 @@
             android:background="@color/light_gray" />
 
         <TextView
-            android:layout_width="match_parent"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:gravity="center"
             android:paddingVertical="@dimen/padding"
             android:text="选择目标应用"
             android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
@@ -37,56 +37,42 @@
             android:textAppearance="@style/TextAppearance.Material3.TitleSmall"
             android:textColor="@color/text_secondary_color" />
 
-        <com.pengxh.daily.app.widget.SettingItemView
-            android:id="@+id/ddItemView"
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/recyclerView"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@color/back_ground_color"
-            app:itemCornerRadius="@dimen/radius"
-            app:itemDesc="支持通知栏监听和截图获取打卡结果"
-            app:itemRightType="toggle"
-            app:itemTitle="钉钉" />
+            android:layout_height="320dp"
+            android:overScrollMode="never"
+            app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+            tools:listitem="@layout/item_target_app_rv_l" />
 
-        <com.pengxh.daily.app.widget.SettingItemView
-            android:id="@+id/wxItemView"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginVertical="@dimen/margin"
-            android:background="@color/back_ground_color"
-            app:itemCornerRadius="@dimen/radius"
-            app:itemDesc="仅支持截图获取打卡结果"
-            app:itemRightType="toggle"
-            app:itemTitle="企业微信" />
-
-        <com.pengxh.daily.app.widget.SettingItemView
-            android:id="@+id/fsItemView"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@color/back_ground_color"
-            app:itemCornerRadius="@dimen/radius"
-            app:itemDesc="仅支持截图获取打卡结果"
-            app:itemRightType="toggle"
-            app:itemTitle="飞书" />
-
-        <com.pengxh.daily.app.widget.SettingItemView
-            android:id="@+id/ydItemView"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginVertical="@dimen/margin"
-            android:background="@color/back_ground_color"
-            app:itemCornerRadius="@dimen/radius"
-            app:itemDesc="仅支持截图获取打卡结果"
-            app:itemRightType="toggle"
-            app:itemTitle="移动办公M3" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/confirmButton"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/margin_2x"
-            android:insetTop="2dp"
-            android:insetBottom="2dp"
-            android:text="保存"
-            app:cornerRadius="@dimen/radius" />
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/cancelButton"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="取消"
+                android:textColor="@color/text_secondary_color"
+                app:cornerRadius="@dimen/radius"
+                app:strokeColor="@color/border_color" />
+
+            <Space
+                android:layout_width="@dimen/margin_2x"
+                android:layout_height="wrap_content" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/confirmButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="确定"
+                app:cornerRadius="@dimen/radius" />
+        </LinearLayout>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

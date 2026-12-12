@@ -18,19 +18,26 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.bottomsheet.BottomSheetBehavior
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.pengxh.daily.app.BuildConfig
 import com.pengxh.daily.app.R
+import com.pengxh.daily.app.adapter.TargetAppAdapter
 import com.pengxh.daily.app.base.KotlinBaseActivity
 import com.pengxh.daily.app.databinding.ActivitySettingsBinding
 import com.pengxh.daily.app.events.ProjectionEvent
+import com.pengxh.daily.app.extensions.appLabel
 import com.pengxh.daily.app.extensions.convertColor
 import com.pengxh.daily.app.extensions.isApplicationExist
+import com.pengxh.daily.app.extensions.loadLaunchableThirdPartyApps
 import com.pengxh.daily.app.extensions.navigatePageTo
 import com.pengxh.daily.app.extensions.notificationEnable
 import com.pengxh.daily.app.extensions.openApplication
 import com.pengxh.daily.app.extensions.show
 import com.pengxh.daily.app.extensions.showActionSheet
 import com.pengxh.daily.app.extensions.showCustomDialog
+import com.pengxh.daily.app.model.TargetAppInfo
 import com.pengxh.daily.app.service.CaptureImageService
 import com.pengxh.daily.app.service.FloatingWindowService
 import com.pengxh.daily.app.service.NotificationMonitorService
@@ -43,11 +50,11 @@ import com.pengxh.daily.app.utils.MessageDispatcher
 import com.pengxh.daily.app.utils.ProjectionSession
 import com.pengxh.daily.app.utils.WatermarkDrawable
 import com.pengxh.daily.app.widget.LoadingDialog
-import com.pengxh.daily.app.widget.SettingItemView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -58,8 +65,6 @@ class SettingsActivity : KotlinBaseActivity<ActivitySettingsBinding>() {
     private val kTag = "SettingsActivity"
     private val context = this@SettingsActivity
     private var syncingResultSourceState = false
-    private var pendingTargetAppRequest = false
-    private val apps = listOf("钉钉", "企业微信", "飞书", "移动办公M3")
     private val channels = listOf("企业微信", "QQ邮箱")
     private val permissionContract by lazy { ActivityResultContracts.StartActivityForResult() }
     private val notificationContract by lazy { ActivityResultContracts.StartActivityForResult() }
@@ -106,9 +111,7 @@ class SettingsActivity : KotlinBaseActivity<ActivitySettingsBinding>() {
                     binding.notificationItem.switchView.isChecked = true
                     val sourceType =
                         AppConfig.loadInt(Constant.RESULT_SOURCE_KEY, Constant.DEFAULT_INDEX)
-                    val targetApp =
-                        AppConfig.loadInt(Constant.TARGET_APP_KEY, 0)
-                    if (sourceType == 0 && targetApp == 0) {
+                    if (sourceType == 0 && Constant.isDingDing()) {
                         setResultSourceChecked(binding.noticeRadioButton.id)
                         clearResultSourceChecked(binding.captureRadioButton.id)
                     }
@@ -129,22 +132,11 @@ class SettingsActivity : KotlinBaseActivity<ActivitySettingsBinding>() {
                             setResultSourceChecked(binding.captureRadioButton.id)
                             clearResultSourceChecked(binding.noticeRadioButton.id)
                         }
-                        // 从目标应用入口授权成功，继续选择流程（截屏模式全部可选）
-                        if (pendingTargetAppRequest) {
-                            pendingTargetAppRequest = false
-                            showTargetAppSheet(restrictToDingDing = false)
-                        }
                     }
 
                     ProjectionEvent.Failed -> {
                         clearResultSourceChecked(binding.captureRadioButton.id)
-                        // 授权成功但服务启动失败，解除目标应用挂起流程
-                        if (pendingTargetAppRequest) {
-                            pendingTargetAppRequest = false
-                            "截屏服务启动失败，无法修改目标应用".show(context)
-                        }
-                        val targetApp = AppConfig.loadInt(Constant.TARGET_APP_KEY, 0)
-                        if (notificationEnable() && targetApp == 0) {
+                        if (notificationEnable() && Constant.isDingDing()) {
                             AppConfig.saveInt(Constant.RESULT_SOURCE_KEY, 0)
                             setResultSourceChecked(binding.noticeRadioButton.id)
                             clearResultSourceChecked(binding.captureRadioButton.id)
@@ -202,18 +194,8 @@ class SettingsActivity : KotlinBaseActivity<ActivitySettingsBinding>() {
             turnOnNotificationMonitorService()
             binding.notificationItem.switchView.isChecked = true
             // 目标应用为钉钉时，服务就绪后由 listenerState 流自动勾选通知监听
-            if (AppConfig.loadInt(Constant.TARGET_APP_KEY, 0) == 0) {
+            if (Constant.isDingDing()) {
                 AppConfig.saveInt(Constant.RESULT_SOURCE_KEY, 0)
-            }
-            if (pendingTargetAppRequest) {
-                pendingTargetAppRequest = false
-                // 授权成功，继续目标应用选择（通知模式仅钉钉）
-                showTargetAppSheet(restrictToDingDing = true)
-            }
-        } else {
-            if (pendingTargetAppRequest) {
-                pendingTargetAppRequest = false
-                "未授予通知监听权限，无法修改目标应用".show(this)
             }
         }
     }
@@ -221,10 +203,6 @@ class SettingsActivity : KotlinBaseActivity<ActivitySettingsBinding>() {
     private val projectionLauncher = registerForActivityResult(projectionContract) {
         if (it.resultCode != RESULT_OK) {
             "用户拒绝授权".show(this)
-            if (pendingTargetAppRequest) {
-                pendingTargetAppRequest = false
-                "未授权截屏服务，无法修改目标应用".show(this)
-            }
             return@registerForActivityResult
         }
 
@@ -235,10 +213,6 @@ class SettingsActivity : KotlinBaseActivity<ActivitySettingsBinding>() {
 
         if (ProjectionSession.isStateActive()) {
             Log.d(kTag, "MediaProjection already active, skipping creation")
-            if (pendingTargetAppRequest) {
-                pendingTargetAppRequest = false
-                showTargetAppSheet(restrictToDingDing = false)
-            }
             return@registerForActivityResult
         }
 
@@ -280,7 +254,7 @@ class SettingsActivity : KotlinBaseActivity<ActivitySettingsBinding>() {
 
             when (checkedId) {
                 binding.noticeRadioButton.id -> {
-                    if (AppConfig.loadInt(Constant.TARGET_APP_KEY, 0) != 0) {
+                    if (!Constant.isDingDing()) {
                         "非钉钉打卡结果由截屏服务判定，通知监听仅用于接收远程指令".show(this)
                         setResultSourceChecked(null)
                     } else if (notificationEnable()) {
@@ -305,37 +279,7 @@ class SettingsActivity : KotlinBaseActivity<ActivitySettingsBinding>() {
 
         // ================== 任务目标 ==================
         binding.targetAppItem.setOnClickListener {
-            val sourceType = AppConfig.loadInt(Constant.RESULT_SOURCE_KEY, Constant.DEFAULT_INDEX)
-            when (sourceType) {
-                0 -> {
-                    // 结果来源 = 通知监听：先校验是否已允许监听通知
-                    if (notificationEnable()) {
-                        showTargetAppSheet(restrictToDingDing = true)
-                    } else {
-                        "请先允许监听通知".show(this)
-                        pendingTargetAppRequest = true
-                        notificationSettingLauncher.launch(
-                            Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-                        )
-                    }
-                }
-
-                1 -> {
-                    // 结果来源 = 截屏服务：先校验是否已授权截屏
-                    if (ProjectionSession.isStateActive()) {
-                        showTargetAppSheet(restrictToDingDing = false)
-                    } else {
-                        "请先授权截屏服务".show(this)
-                        pendingTargetAppRequest = true
-                        projectionLauncher.launch(mpr.createScreenCaptureIntent())
-                    }
-                }
-
-                else -> {
-                    // 结果来源尚未选择（通知监听和截屏服务都没勾选），不许修改目标应用
-                    "请先选择结果来源（通知监听或截屏服务）".show(this)
-                }
-            }
+            showTargetAppSheet()
         }
 
         binding.msgChannelItem.setOnClickListener {
@@ -456,91 +400,74 @@ class SettingsActivity : KotlinBaseActivity<ActivitySettingsBinding>() {
 
     /**
      * 打开目标应用选择面板
-     * @param restrictToDingDing true=通知监听模式，仅钉钉可选，其余置灰；false=截屏模式，全部可选
      * */
-    private fun showTargetAppSheet(restrictToDingDing: Boolean) {
-        showActionSheet(R.layout.sheet_select_target_app) { view, dialog ->
-            val items: List<SettingItemView> = listOf(
-                view.findViewById(R.id.ddItemView),
-                view.findViewById(R.id.wxItemView),
-                view.findViewById(R.id.fsItemView),
-                view.findViewById(R.id.ydItemView)
-            )
-            val switches = items.map { it.switchView }
+    private fun showTargetAppSheet() {
+        lifecycleScope.launch(Dispatchers.IO) {
+            val apps = loadLaunchableThirdPartyApps()
+            withContext(Dispatchers.Main) {
+                showActionSheet(R.layout.sheet_select_target_app) { view, dialog ->
+                    dialog.behavior.isDraggable = false        // 禁掉 sheet 抢手势
+                    dialog.behavior.skipCollapsed = true
+                    dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
+                    val recyclerView = view.findViewById<RecyclerView>(R.id.recyclerView)
+                    val adapter = TargetAppAdapter(apps)
+                    recyclerView.adapter = adapter
 
-            // 开关只作展示，点击穿透给整行
-            switches.forEach { switch ->
-                switch.isClickable = false
-                switch.isFocusable = false
-            }
+                    // 回显当前已设置的目标应用
+                    val current = Constant.getTargetApp()
+                    apps.indexOfFirst { it.packageName == current }
+                        .takeIf { it >= 0 }?.let { adapter.selectAt(it) }
 
-            val oldPosition = AppConfig.loadInt(Constant.TARGET_APP_KEY, 0)
-            switches.forEachIndexed { index, switch ->
-                switch.isChecked = index == oldPosition
-                switch.isEnabled = true
-            }
-
-            items.forEachIndexed { index, item ->
-                if (restrictToDingDing && index != 0) {
-                    // 通知监听仅支持钉钉，其余应用置灰不可选
-                    item.alpha = 0.4f
-                    item.isEnabled = false
-                    item.setOnClickListener(null)
-                } else {
-                    item.alpha = 1f
-                    item.isEnabled = true
-                    item.setOnClickListener {
-                        switches.forEachIndexed { i, s ->
-                            s.isChecked = i == index
-                        }
+                    view.findViewById<View>(R.id.cancelButton).setOnClickListener {
+                        dialog.dismiss()
                     }
-                }
-            }
-
-            view.findViewById<View>(R.id.confirmButton).setOnClickListener {
-                val position = switches.indexOfFirst { it.isChecked }
-                if (position < 0) {
-                    "请选择目标应用".show(this)
-                    return@setOnClickListener
-                }
-
-                when (position) {
-                    0 -> {
-                        // 钉钉：优先通知监听，未开启则降级截屏，两者都未开则阻断
-                        if (notificationEnable()) {
-                            setResultSourceChecked(binding.noticeRadioButton.id)
-                            AppConfig.saveInt(Constant.RESULT_SOURCE_KEY, 0)
-                            clearResultSourceChecked(binding.captureRadioButton.id)
-                        } else if (ProjectionSession.isStateActive()) {
-                            setResultSourceChecked(binding.captureRadioButton.id)
-                            AppConfig.saveInt(Constant.RESULT_SOURCE_KEY, 1)
-                            clearResultSourceChecked(binding.noticeRadioButton.id)
-                        } else {
-                            "请先打开通知监听或截屏服务".show(this)
+                    view.findViewById<View>(R.id.confirmButton).setOnClickListener {
+                        val position = adapter.selectedPosition
+                        if (position == RecyclerView.NO_POSITION) {
+                            "请选择目标应用".show(this@SettingsActivity)
                             return@setOnClickListener
                         }
-                    }
+                        val selected = apps[position]
+                        val isDingDing = selected.packageName == Constant.DING_DING
 
-                    else -> {
-                        // 企业微信、飞书、移动办公M3：只能截屏
-                        if (ProjectionSession.isStateActive()) {
-                            setResultSourceChecked(binding.captureRadioButton.id)
-                            AppConfig.saveInt(Constant.RESULT_SOURCE_KEY, 1)
-                            clearResultSourceChecked(binding.noticeRadioButton.id)
-                        } else {
-                            "请先打开截屏服务".show(this)
-                            return@setOnClickListener
+                        when {
+                            // 钉钉：优先通知监听
+                            isDingDing && notificationEnable() -> {
+                                AppConfig.saveInt(Constant.RESULT_SOURCE_KEY, 0)
+                                setResultSourceChecked(binding.noticeRadioButton.id)
+                                clearResultSourceChecked(binding.captureRadioButton.id)
+                                commitTargetApp(selected, dialog)
+                            }
+
+                            // 钉钉之外一律截屏；截屏未授权则阻断
+                            ProjectionSession.isStateActive() -> {
+                                AppConfig.saveInt(Constant.RESULT_SOURCE_KEY, 1)
+                                setResultSourceChecked(binding.captureRadioButton.id)
+                                clearResultSourceChecked(binding.noticeRadioButton.id)
+                                commitTargetApp(selected, dialog)
+                            }
+
+                            isDingDing -> "请先打开通知监听或截屏服务".show(context)
+
+                            else -> "非钉钉应用仅支持截屏结果，请先打开截屏服务".show(context)
                         }
                     }
                 }
-
-                // 只有通过所有校验后才写入配置
-                binding.targetAppItem.rightTextView.text = apps[position]
-                AppConfig.saveInt(Constant.TARGET_APP_KEY, position)
-                dialog.dismiss()
-                "已切换到${apps[position]}".show(this)
             }
         }
+    }
+
+    private fun commitTargetApp(app: TargetAppInfo, dialog: BottomSheetDialog) {
+        Constant.saveTargetApp(app.packageName)
+        binding.targetAppItem.rightTextView.text = app.label
+        binding.targetAppItem.rightTextView.setTextColor(R.color.theme_color.convertColor(this))
+        binding.notificationItem.descView.text = if (app.packageName == Constant.DING_DING) {
+            "接收小号远程指令，并判定钉钉打卡结果"
+        } else {
+            "接收小号远程指令（打卡结果由截屏判定）"
+        }
+        dialog.dismiss()
+        "已切换到${app.label}".show(this)
     }
 
     private fun setResultSourceChecked(checkedId: Int?) {
@@ -627,16 +554,14 @@ class SettingsActivity : KotlinBaseActivity<ActivitySettingsBinding>() {
 
         // 根据实际服务状态与 sourceType 设置 radio button
         val sourceType = AppConfig.loadInt(Constant.RESULT_SOURCE_KEY, Constant.DEFAULT_INDEX)
-        val targetApp = AppConfig.loadInt(Constant.TARGET_APP_KEY, 0)
         if (sourceType == 0) {
-            if (notificationEnable() && targetApp == 0) {
+            if (notificationEnable() && Constant.isDingDing()) {
                 setResultSourceChecked(binding.noticeRadioButton.id)
                 clearResultSourceChecked(binding.captureRadioButton.id)
             } else {
                 clearResultSourceChecked(binding.noticeRadioButton.id)
                 clearResultSourceChecked(binding.captureRadioButton.id)
-                if (targetApp != 0) {
-                    // 历史遗留的非法组合（通知来源 + 非钉钉应用），纠正为当前可用来源
+                if (!Constant.isDingDing()) {
                     if (ProjectionSession.isStateActive()) {
                         AppConfig.saveInt(Constant.RESULT_SOURCE_KEY, 1)
                     } else {
@@ -662,7 +587,7 @@ class SettingsActivity : KotlinBaseActivity<ActivitySettingsBinding>() {
         binding.notificationItem.switchView.isChecked = notificationEnable()
 
         // 角色说明随目标应用变化：钉钉兼任结果判定，非钉钉仅作远程指令通道
-        if (targetApp == 0) {
+        if (Constant.isDingDing()) {
             binding.notificationItem.descView.text = "接收小号远程指令，并判定钉钉打卡结果"
         } else {
             binding.notificationItem.descView.text = "接收小号远程指令（打卡结果由截屏判定）"
@@ -678,14 +603,8 @@ class SettingsActivity : KotlinBaseActivity<ActivitySettingsBinding>() {
         }
 
         // 同步目标应用回显
-        val targetAppIndex = AppConfig.loadInt(Constant.TARGET_APP_KEY, 0)
-        if (targetAppIndex in apps.indices) {
-            binding.targetAppItem.rightTextView.text = apps[targetAppIndex]
-            binding.targetAppItem.rightTextView.setTextColor(R.color.theme_color.convertColor(this))
-        } else {
-            binding.targetAppItem.rightTextView.text = "未设置"
-            binding.targetAppItem.rightTextView.setTextColor(R.color.theme_color.convertColor(this))
-        }
+        binding.targetAppItem.rightTextView.text = appLabel(Constant.getTargetApp())
+        binding.targetAppItem.rightTextView.setTextColor(R.color.theme_color.convertColor(this))
 
         syncingSwitchState = true
         try {

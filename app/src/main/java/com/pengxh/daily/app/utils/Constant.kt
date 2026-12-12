@@ -13,8 +13,8 @@ object Constant {
     const val WAIT_TIME_KEY = "STAY_OVERTIME_KEY" // 打卡等待时间(Int)
     const val TIME_RANGE_KEY = "TIME_RANGE_KEY" // 随机时间范围[0,range](Int)
     const val MSG_CHANNEL_KEY = "MSG_CHANNEL_KEY" // 消息渠道：0-企业微信，1-邮件(Int)
-    const val TARGET_APP_KEY = "TARGET_APP_KEY" // 目标应用(Int)
 
+    const val TARGET_APP_PKG_KEY = "TARGET_APP_PKG_KEY" // 目标应用包名(String)
     const val REMOTE_COMMAND_KEY = "REMOTE_COMMAND_KEY" // 打卡远程消息指令(String)
     const val MESSAGE_TITLE_KEY = "MESSAGE_TITLE_KEY" // 打卡消息标题(String)
     const val WX_WEB_HOOK_KEY = "WX_WEB_HOOK_KEY" // 企业微信消息Key(String)
@@ -46,14 +46,6 @@ object Constant {
     const val EMAIL_CONFIG_KEY = "emailConfig" // 邮箱配置
 
     // ============================================================
-    // 目标应用
-    // ============================================================
-    const val DING_DING = "com.alibaba.android.rimet" // 钉钉
-    const val WEWORK = "com.tencent.wework" // 企业微信
-    const val FEI_SHU = "com.ss.android.lark" // 飞书
-    const val MOBILE_M3 = "com.seeyon.cmp" // 移动办公M3
-
-    // ============================================================
     // 消息指令
     // ============================================================
     const val COMMAND_PREFIX = "DT#" // 远程指令前缀，避免日常对话误触发
@@ -77,15 +69,14 @@ object Constant {
     const val CAPTURE_IMAGE_SERVICE_NOTIFICATION_ID = 1001
     const val FOREGROUND_RUNNING_SERVICE_NOTIFICATION_ID = 1002
     const val CHINA_ZONE_ID = "Asia/Shanghai" // 日历分类统一时区（与节假日数据源对齐）
+    const val DING_DING = "com.alibaba.android.rimet" // 钉钉
 
     // 目标APP
-    fun getTargetApp(): String {
-        return when (AppConfig.loadInt(TARGET_APP_KEY, 0)) {
-            0 -> DING_DING
-            1 -> WEWORK
-            2 -> FEI_SHU
-            3 -> MOBILE_M3
-            else -> DING_DING
-        }
+    fun getTargetApp(): String = AppConfig.loadString(TARGET_APP_PKG_KEY, DING_DING)
+
+    fun saveTargetApp(pkg: String) {
+        AppConfig.saveString(TARGET_APP_PKG_KEY, pkg)
     }
+
+    fun isDingDing(): Boolean = getTargetApp() == DING_DING
 }

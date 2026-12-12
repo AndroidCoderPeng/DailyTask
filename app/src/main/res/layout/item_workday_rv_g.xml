@@ -15,6 +15,6 @@
         android:gravity="center"
         android:paddingVertical="@dimen/dp_12"
         android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
-        android:textColor="@color/selector_workday_chip_text"
+        android:textColor="@color/text_default_color"
         tools:text="周一" />
 </FrameLayout>
