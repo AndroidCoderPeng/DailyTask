@@ -15,7 +15,7 @@ public class ExportDataModel {
     private int waitTime; // 等待时间（秒）
     private int timeRange; // 时间范围
     private Integer msgChannel; // 消息渠道，null 表示未配置
-    private int targetApp; // 目标应用
+    private String targetAppPkg; // 目标应用
     private Integer resultSource; // 结果来源，null 表示未配置
 
     private String remoteCommand; // 口令
@@ -55,12 +55,12 @@ public class ExportDataModel {
         return msgChannel;
     }
 
-    public int getTargetApp() {
-        return targetApp;
+    public String getTargetAppPkg() {
+        return targetAppPkg;
     }
 
-    public void setTargetApp(int targetApp) {
-        this.targetApp = targetApp;
+    public void setTargetAppPkg(String targetAppPkg) {
+        this.targetAppPkg = targetAppPkg;
     }
 
     public void setMsgChannel(Integer msgChannel) {

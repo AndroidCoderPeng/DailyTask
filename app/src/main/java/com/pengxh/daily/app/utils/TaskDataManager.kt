@@ -63,7 +63,7 @@ class TaskDataManager {
         exportData.msgChannel = AppConfig.loadInt(
             Constant.MSG_CHANNEL_KEY, Constant.DEFAULT_INDEX
         ).takeIf { it in 0..1 }
-        exportData.targetApp = AppConfig.loadInt(Constant.TARGET_APP_KEY, 0)
+        exportData.targetAppPkg = Constant.getTargetApp()
         exportData.resultSource = AppConfig.loadInt(
             Constant.RESULT_SOURCE_KEY, Constant.DEFAULT_INDEX
         ).takeIf { it in 0..1 }
@@ -132,34 +132,35 @@ class TaskDataManager {
             Constant.MSG_CHANNEL_KEY, messageChannel ?: Constant.DEFAULT_INDEX
         )
 
-        val targetApp = config.targetApp.coerceIn(0, 3)
-        AppConfig.saveInt(Constant.TARGET_APP_KEY, targetApp)
+        val targetAppPkg = config.targetAppPkg?.takeIf { it.isNotBlank() } ?: Constant.DING_DING
+        Constant.saveTargetApp(targetAppPkg)
+        val isDingDing = targetAppPkg == Constant.DING_DING
         val importedResultSource = config.resultSource?.takeIf { it in 0..1 }
             ?: Constant.DEFAULT_INDEX
         val resultSource = when {
-            targetApp != 0 && importedResultSource != 1 -> {
+            !isDingDing && importedResultSource != 1 -> {
                 warnings += "当前目标应用仅支持截屏结果来源，已自动切换为截屏；请在设置页开启截屏服务。"
                 1
             }
 
-            targetApp != 0 && !ProjectionSession.isStateActive() -> {
+            !isDingDing && !ProjectionSession.isStateActive() -> {
                 warnings += "当前目标应用使用截屏结果来源，请在设置页开启截屏服务。"
                 importedResultSource
             }
 
-            targetApp == 0 && importedResultSource == 0 &&
-                    !DailyTaskApplication.get().notificationEnable() -> {
+            isDingDing && importedResultSource == 0
+                    && !DailyTaskApplication.get().notificationEnable() -> {
                 warnings += "当前结果来源为通知监听，但服务未授权，请在设置页开启通知监听。"
                 importedResultSource
             }
 
-            targetApp == 0 && importedResultSource == 1 &&
-                    !ProjectionSession.isStateActive() -> {
+            isDingDing && importedResultSource == 1
+                    && !ProjectionSession.isStateActive() -> {
                 warnings += "当前结果来源为截屏，但服务未启动，请在设置页开启截屏服务。"
                 importedResultSource
             }
 
-            targetApp == 0 && importedResultSource == Constant.DEFAULT_INDEX -> {
+            isDingDing && importedResultSource == Constant.DEFAULT_INDEX -> {
                 warnings += "结果来源未配置，请在设置页选择通知监听或截屏服务。"
                 importedResultSource
             }

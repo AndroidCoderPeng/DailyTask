@@ -4,11 +4,13 @@ import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Environment
 import android.util.Log
 import androidx.core.app.NotificationManagerCompat
+import com.pengxh.daily.app.model.TargetAppInfo
 import com.pengxh.daily.app.utils.Constant
 import java.io.File
 import java.io.IOException
@@ -48,6 +50,47 @@ fun Context.createImageFileDir(): File {
         imageDir.mkdir()
     }
     return imageDir
+}
+
+/**
+ * 枚举可启动的第三方应用
+ */
+fun Context.loadLaunchableThirdPartyApps(): List<TargetAppInfo> {
+    val pm = packageManager
+    val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+    val resolve = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        pm.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0))
+    } else {
+        pm.queryIntentActivities(intent, 0)
+    }
+    // 过滤系统应用，只留第三方
+    return resolve.asSequence()
+        .filter { it.activityInfo.packageName != packageName }
+        .filter { it.activityInfo.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM == 0 }
+        .map {
+            TargetAppInfo(
+                packageName = it.activityInfo.packageName,
+                label = it.loadLabel(pm).toString(),
+                icon = it.loadIcon(pm)
+            )
+        }
+        .distinctBy { it.packageName }
+        .sortedBy { it.label }
+        .toList()
+}
+
+/**
+ * 获取应用名，未安装或解析失败时回退为包名
+ */
+fun Context.appLabel(packageName: String): String = try {
+    val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        packageManager.getApplicationInfo(packageName, PackageManager.ApplicationInfoFlags.of(0))
+    } else {
+        packageManager.getApplicationInfo(packageName, 0)
+    }
+    info.loadLabel(packageManager).toString()
+} catch (_: Exception) {
+    packageName
 }
 
 /**
