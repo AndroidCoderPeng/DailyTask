@@ -107,14 +107,8 @@ class MainActivity : KotlinBaseActivity<ActivityMainBinding>() {
                 Dadb.create("127.0.0.1", 5555, keyPair).use {
                     val response = it.shell("echo ok")
                     if (response.exitCode == 0 && response.output.trim() == "ok") {
-                        val response = it.shell("pm list packages -3")
-                        val packageNames = response.output.lines()
-                            .filter { line -> line.startsWith("package:") }
-                            .map { line -> line.removePrefix("package:").trim() }
-                            .filter { line -> line.isNotEmpty() }
-                        packageNames.forEach { packageName ->
-                            Log.d("kTag", "Installed package: $packageName")
-                        }
+                        // 连接成功，说明 adb 远程调试已开启
+                        LogFileManager.writeLog("连接成功，adb 远程调试已开启")
                     } else {
                         LogFileManager.writeLog("连接失败，exitCode=${response.exitCode}, output=${response.output}")
                     }
