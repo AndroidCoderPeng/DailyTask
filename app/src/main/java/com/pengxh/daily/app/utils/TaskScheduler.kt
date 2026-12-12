@@ -386,6 +386,8 @@ object TaskScheduler {
                 "调度第 ${task.displayIndex} 个任务，" + "计划时间=${task.plannedTime}，" + "实际时间=${task.actualTime}，" + "延迟=${delayMs / 1000}s"
             )
 
+            // 精确唤醒闹钟兜底：息屏/省电策略冻结协程时，由系统闹钟把 CPU 唤醒
+            TaskAlarmScheduler.schedule(DailyTaskApplication.get(), task.actualTimeMillis)
             updateCountdownWithNotification(
                 delayMs, tickIntervalMillis = { remaining ->
                     if (remaining < 60_000L) 1_000L else 10_000L
@@ -526,6 +528,7 @@ object TaskScheduler {
         }
 
         // ====== 全部完成 ======
+        TaskAlarmScheduler.cancel(DailyTaskApplication.get())
         val message = when {
             successCount + failureCount == 0 && skippedCount == 0 -> "无任务可供执行"
             successCount + failureCount == 0 && screenshotAuthInvalid -> "ADB 调试不可用，剩余 $skippedCount 个任务已跳过，请检查设备无线调试设置"
@@ -618,6 +621,7 @@ object TaskScheduler {
     }
 
     fun stopTask() {
+        TaskAlarmScheduler.cancel(DailyTaskApplication.get())
         val wasRunning = _isRunning.value
         if (wasRunning) {
             LogFileManager.writeLog("停止执行每日任务")
@@ -679,6 +683,7 @@ object TaskScheduler {
      */
     fun requestStopDueToError(reason: String) {
         LogFileManager.writeLog("因错误请求停止：$reason")
+        TaskAlarmScheduler.cancel(DailyTaskApplication.get())
         val shouldNotify = _isRunning.value
         job?.cancel()
         job = null

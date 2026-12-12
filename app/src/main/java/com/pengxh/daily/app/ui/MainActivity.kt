@@ -6,12 +6,14 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import android.view.View
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.core.graphics.ColorUtils
+import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -116,10 +118,20 @@ class MainActivity : KotlinBaseActivity<ActivityMainBinding>() {
         )
     }
 
+    @SuppressLint("BatteryLife")
     override fun initOnCreate(savedInstanceState: Bundle?) {
         AdbExecutor.ensureKeyPair()
         lifecycleScope.launch(Dispatchers.IO) {
             AdbExecutor.isAvailable()
+        }
+
+        val powerManager = getSystemService(PowerManager::class.java)
+        if (!powerManager.isIgnoringBatteryOptimizations(packageName)) {
+            runCatching {
+                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                intent.data = "package:$packageName".toUri()
+                startActivity(intent)
+            }
         }
 
         binding.contentView.background = WatermarkDrawable(this, DailyTask.getWatermarkText())
