@@ -418,6 +418,9 @@ class SettingsActivity : KotlinBaseActivity<ActivitySettingsBinding>() {
                     apps.indexOfFirst { it.packageName == current }
                         .takeIf { it >= 0 }?.let { adapter.selectAt(it) }
 
+                    view.findViewById<View>(R.id.cancelButton).setOnClickListener {
+                        dialog.dismiss()
+                    }
                     view.findViewById<View>(R.id.confirmButton).setOnClickListener {
                         val position = adapter.selectedPosition
                         if (position == RecyclerView.NO_POSITION) {

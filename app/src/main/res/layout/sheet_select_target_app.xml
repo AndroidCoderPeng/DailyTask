@@ -45,12 +45,34 @@
             app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
             tools:listitem="@layout/item_target_app_rv_l" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/confirmButton"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/margin_2x"
-            android:text="保存"
-            app:cornerRadius="@dimen/radius" />
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/cancelButton"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="取消"
+                android:textColor="@color/text_secondary_color"
+                app:cornerRadius="@dimen/radius"
+                app:strokeColor="@color/border_color" />
+
+            <Space
+                android:layout_width="@dimen/margin_2x"
+                android:layout_height="wrap_content" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/confirmButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="确定"
+                app:cornerRadius="@dimen/radius" />
+        </LinearLayout>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>
