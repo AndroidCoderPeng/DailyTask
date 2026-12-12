@@ -161,22 +161,6 @@
                 app:iconPadding="@dimen/padding"
                 app:iconTint="@color/white" />
 
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginHorizontal="@dimen/margin_2x"
-                app:cardBackgroundColor="@color/white"
-                app:strokeWidth="0dp">
-
-                <com.pengxh.daily.app.widget.SettingItemView
-                    android:id="@+id/screenOffItem"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    app:itemDesc="开启后回到主界面自动显示伪息屏"
-                    app:itemRightType="toggle"
-                    app:itemTitle="自动伪息屏" />
-            </com.google.android.material.card.MaterialCardView>
-
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -254,36 +238,4 @@
             </FrameLayout>
         </LinearLayout>
     </LinearLayout>
-
-    <RelativeLayout
-        android:id="@+id/maskView"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@color/black"
-        android:visibility="gone">
-
-        <LinearLayout
-            android:id="@+id/clockLayout"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_centerInParent="true"
-            android:orientation="vertical">
-
-            <TextClock
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:fontFamily="@font/ds_digital"
-                android:format24Hour="HH:mm"
-                android:textColor="#B3FFFFFF"
-                android:textSize="56sp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:text="上滑屏幕或按音量下键退出"
-                android:textColor="#B3FFFFFF" />
-        </LinearLayout>
-    </RelativeLayout>
 </FrameLayout>

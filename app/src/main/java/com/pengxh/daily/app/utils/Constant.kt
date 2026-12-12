@@ -13,6 +13,7 @@ object Constant {
     const val WAIT_TIME_KEY = "STAY_OVERTIME_KEY" // 打卡等待时间(Int)
     const val TIME_RANGE_KEY = "TIME_RANGE_KEY" // 随机时间范围[0,range](Int)
     const val MSG_CHANNEL_KEY = "MSG_CHANNEL_KEY" // 消息渠道：0-企业微信，1-邮件(Int)
+    const val ADB_PORT_KEY = "ADB_PORT_KEY" // adb 端口(Int)，默认 5555
 
     const val TARGET_APP_PKG_KEY = "TARGET_APP_PKG_KEY" // 目标应用包名(String)
     const val REMOTE_COMMAND_KEY = "REMOTE_COMMAND_KEY" // 打卡远程消息指令(String)
@@ -23,8 +24,8 @@ object Constant {
     const val WX_CONFIG_SAVE_TIME_KEY = "WX_CONFIG_SAVE_TIME_KEY" // 企业微信配置保存时间(String)
     const val EMAIL_CONFIG_SAVE_TIME_KEY = "EMAIL_CONFIG_SAVE_TIME_KEY" // 邮箱配置保存时间(String)
 
-    const val GESTURE_DETECTOR_KEY = "GESTURE_DETECTOR_KEY" // 检测手势(Boolean)
     const val BACK_TO_HOME_KEY = "BACK_TO_HOME_KEY" // 返回桌面(Boolean)
+    const val KILL_TARGET_APP_KEY = "KILL_TARGET_APP_KEY" // 任务结束后强停目标应用(Boolean)
     const val TASK_AUTO_RECYCLE_KEY = "TASK_AUTO_RECYCLE_KEY" // 任务每日自动循环(Boolean)
     const val RANDOM_TIME_KEY = "RANDOM_TIME_KEY" // 随机时间(Boolean)
     const val SKIP_HOLIDAY_KEY = "SKIP_HOLIDAY_KEY" // 跳过节假日(Boolean)
@@ -34,8 +35,7 @@ object Constant {
 
     // 不导出的sp缓存
     const val LAST_RESET_DATE_KEY = "LAST_RESET_DATE_KEY"
-    const val RESULT_SOURCE_KEY = "RESULT_SOURCE_KEY"
-    const val REMOTE_MASK_MODE_KEY = "REMOTE_MASK_MODE_KEY"
+    const val RESULT_SOURCE_KEY = "RESULT_SOURCE_KEY" // 0-通知(钉钉) 1-ADB截屏 DEFAULT_INDEX-未选择。
     const val CAPTURE_FAIL_NOTIFY_TIME_KEY = "CAPTURE_FAIL_NOTIFY_TIME_KEY" // 截屏失效告警上次推送时间(Long)
     const val NOTIFICATION_FAIL_NOTIFY_TIME_KEY = "NOTIFICATION_FAIL_NOTIFY_TIME_KEY" // 通知监听失效告警上次推送时间(Long)
     const val MANUAL_STOP_UNTIL_KEY = "MANUAL_STOP_UNTIL_KEY" // 手动停止截止时间(下一个重置时刻, Long)
@@ -66,8 +66,7 @@ object Constant {
     const val DEFAULT_RESET_HOUR = 0
     const val DEFAULT_TIME_RANGE = 5
     const val DEFAULT_WAIT_TIME = 30
-    const val CAPTURE_IMAGE_SERVICE_NOTIFICATION_ID = 1001
-    const val FOREGROUND_RUNNING_SERVICE_NOTIFICATION_ID = 1002
+    const val FOREGROUND_RUNNING_SERVICE_NOTIFICATION_ID = 1001
     const val CHINA_ZONE_ID = "Asia/Shanghai" // 日历分类统一时区（与节假日数据源对齐）
     const val DING_DING = "com.alibaba.android.rimet" // 钉钉
 

@@ -11,6 +11,7 @@ import android.content.pm.ServiceInfo
 import android.os.BatteryManager
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import com.pengxh.daily.app.R
 import com.pengxh.daily.app.utils.AppConfig
@@ -62,8 +63,20 @@ class ForegroundRunningService : Service() {
     private var lastRemindTime = 0L
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
+    // 息屏后保持 CPU 唤醒：前台服务只保进程不保 CPU，没有 wake lock 时 Doze 会冻结 delay() 协程，任务到点无法准时亮屏
+    private val wakeLock by lazy {
+        (getSystemService(PowerManager::class.java)).newWakeLock(
+            PowerManager.PARTIAL_WAKE_LOCK,
+            "DailyTask::ForegroundRunningService"
+        )
+    }
     private val notificationManager by lazy { getSystemService(NotificationManager::class.java) }
     private lateinit var notificationBuilder: NotificationCompat.Builder
+
+    // 26 小时安全上限：覆盖一个完整的"每日重置→次日重置"周期并留余量。
+    // 超时由系统强制释放，防止服务异常时唤醒锁永久占用电量；
+    // 正常情况下 checkAndTriggerReset 会持续续持，实际不会走到超时。
+    private val wakeLockTimeoutMs = 26 * 60 * 60 * 1000L
 
     override fun onCreate() {
         super.onCreate()
@@ -110,6 +123,7 @@ class ForegroundRunningService : Service() {
         } else {
             startForeground(Constant.FOREGROUND_RUNNING_SERVICE_NOTIFICATION_ID, notification)
         }
+        wakeLock.acquire(wakeLockTimeoutMs)
 
         serviceScope.launch {
             notificationText.collect { text ->
@@ -208,6 +222,11 @@ class ForegroundRunningService : Service() {
      * 作为协程 delay 的兜底，防止长时间运行后协程异常退出导致任务不重置
      */
     private fun checkAndTriggerReset() {
+        // TIME_TICK 每分钟经过这里续一次；若锁被系统安全超时回收，重置闹钟唤醒 CPU 后也会在这里重新持有
+        if (!wakeLock.isHeld) {
+            wakeLock.acquire(wakeLockTimeoutMs)
+        }
+
         // 今日已手动停止（本地 / 远程），交给下一个重置周期
         if (TaskScheduler.isManuallyStopped()) {
             return
@@ -243,6 +262,9 @@ class ForegroundRunningService : Service() {
         )
 
         serviceScope.cancel()
+        runCatching {
+            if (wakeLock.isHeld) wakeLock.release()
+        }
         stopForeground(STOP_FOREGROUND_REMOVE)
     }
 

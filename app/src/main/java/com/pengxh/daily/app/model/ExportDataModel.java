@@ -23,7 +23,6 @@ public class ExportDataModel {
     private String wxKey; // 企业微信消息Key
     private String customWorkdays; // 自定义工作日
 
-    private boolean detectGesture = true; // 检测手势
     private boolean backToHome = true; // 返回桌面
     private boolean autoRecycle = true; // 任务每日自动循环
     private boolean randomTime = true; // 随机时间
@@ -107,14 +106,6 @@ public class ExportDataModel {
         this.customWorkdays = customWorkdays;
     }
 
-
-    public boolean isDetectGesture() {
-        return detectGesture;
-    }
-
-    public void setDetectGesture(boolean detectGesture) {
-        this.detectGesture = detectGesture;
-    }
 
     public boolean isBackToHome() {
         return backToHome;

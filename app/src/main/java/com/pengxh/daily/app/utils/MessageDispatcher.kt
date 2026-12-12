@@ -244,9 +244,9 @@ object MessageDispatcher {
         if (now - last < CAPTURE_ALERT_INTERVAL) return
         AppConfig.saveLong(Constant.CAPTURE_FAIL_NOTIFY_TIME_KEY, now)
         sendMessage(
-            "截屏服务告警",
-            "截屏授权已失效，请到设备前重新打开APP完成截屏授权",
-            onFailure = { Log.e(kTag, "截屏失效告警推送失败：$it") }
+            "ADB 截屏告警",
+            "ADB 调试不可用，请检查设备无线调试设置是否开启、端口是否正确",
+            onFailure = { Log.e(kTag, "ADB 失效告警推送失败：$it") }
         )
     }
 

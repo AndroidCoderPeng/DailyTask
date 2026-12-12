@@ -4,14 +4,16 @@ import android.app.Application
 import androidx.room.Room.databaseBuilder
 import com.pengxh.daily.app.extensions.notificationEnable
 import com.pengxh.daily.app.sqlite.DailyTaskDataBase
+import com.pengxh.daily.app.utils.AdbExecutor
 import com.pengxh.daily.app.utils.AppConfig
 import com.pengxh.daily.app.utils.ChinaHolidayManager
 import com.pengxh.daily.app.utils.Constant
 import com.pengxh.daily.app.utils.LogFileManager
 import com.pengxh.daily.app.utils.MessageDispatcher
-import com.pengxh.daily.app.utils.ProjectionSession
 import com.pengxh.daily.app.utils.ResultSourceGuard
-
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /**
  * @author: Pengxh
@@ -52,18 +54,23 @@ class DailyTaskApplication : Application() {
 
         ChinaHolidayManager.updateChinaHolidayData()
 
-        // 上次使用截屏来源，冷启动后单次授权已失效，推送告警
-        val resultSource = AppConfig.loadInt(Constant.RESULT_SOURCE_KEY, Constant.DEFAULT_INDEX)
-        if (resultSource == 1 && !ProjectionSession.isStateActive()) {
-            MessageDispatcher.sendCaptureDownAlert()
-        }
-
         // 通知监听失效（权限被撤销），无人值守兜底
         if (!notificationEnable()) {
             MessageDispatcher.sendNotificationDownAlert()
         }
 
-        // 冷启动自愈来源配置：截屏授权已随进程销毁，避免留下非法组合
-        ResultSourceGuard.reconcile()
+        // 上次使用 ADB 截屏来源：冷启动异步探活，用真实结果校正来源并告警
+        if (AppConfig.loadInt(Constant.RESULT_SOURCE_KEY, Constant.DEFAULT_INDEX) == 1) {
+            CoroutineScope(Dispatchers.IO).launch {
+                val adbReady = AdbExecutor.isAvailable()
+                ResultSourceGuard.reconcile()
+                if (!adbReady) {
+                    MessageDispatcher.sendCaptureDownAlert()
+                }
+            }
+        } else {
+            // 通知来源/未选择：无 Adb 依赖，直接校正
+            ResultSourceGuard.reconcile()
+        }
     }
 }

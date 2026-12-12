@@ -14,12 +14,12 @@ import com.pengxh.daily.app.extensions.show
 import com.pengxh.daily.app.extensions.timestampToCompleteDate
 import com.pengxh.daily.app.sqlite.DatabaseWrapper
 import com.pengxh.daily.app.sqlite.bean.NotificationBean
+import com.pengxh.daily.app.utils.AdbExecutor
 import com.pengxh.daily.app.utils.AppConfig
 import com.pengxh.daily.app.utils.AutomationGate
 import com.pengxh.daily.app.utils.Constant
 import com.pengxh.daily.app.utils.FloatingWindowController
 import com.pengxh.daily.app.utils.MessageDispatcher
-import com.pengxh.daily.app.utils.ProjectionSession
 import com.pengxh.daily.app.utils.TaskScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -106,14 +106,17 @@ class NotificationMonitorService : NotificationListenerService() {
         saveTargetNotice(pkg, targetApp, title, notice)
 
         // 结果来源=通知监听时，仅钉钉支持该判定通道（其他应用只能走截屏服务）
-        if (AppConfig.loadInt(Constant.RESULT_SOURCE_KEY, Constant.DEFAULT_INDEX) == 0 &&
-            targetApp == Constant.DING_DING
+        if (AppConfig.loadInt(Constant.RESULT_SOURCE_KEY, Constant.DEFAULT_INDEX) == 0
+            && targetApp == Constant.DING_DING
         ) {
             if (pkg == targetApp && notice.contains("成功")) {
-                TaskScheduler.notifyClockIn(sbn.postTime)
-                emitMonitorEvent(MonitorEvent.ClockInSuccess)
-                "即将发送通知邮件，请注意查收".show(this)
-                MessageDispatcher.sendMessage("", notice)
+                val consumed = TaskScheduler.notifyClockIn(sbn.postTime, notice)
+                if (!consumed) {
+                    // 手动打卡 / 无调度等待窗口：保持旧行为（立即回家 + 立即发消息）
+                    emitMonitorEvent(MonitorEvent.ClockInSuccess)
+                    "即将发送通知邮件，请注意查收".show(this)
+                    MessageDispatcher.sendMessage("", notice)
+                }
             }
         }
 
@@ -226,11 +229,22 @@ class NotificationMonitorService : NotificationListenerService() {
             }
 
             command.contains("息屏") -> {
-                emitMonitorEvent(MonitorEvent.ShowMaskCommand)
+                serviceScope.launch {
+                    AutomationGate.withDevice(AutomationGate.Owner.REMOTE) {
+                        AdbExecutor.screenOff()
+                    }
+                    sendCommandReceipt("息屏指令通知", "息屏指令已执行")
+                }
             }
 
             command.contains("亮屏") -> {
-                emitMonitorEvent(MonitorEvent.HideMaskCommand)
+                serviceScope.launch {
+                    AutomationGate.withDevice(AutomationGate.Owner.REMOTE) {
+                        AdbExecutor.wakeUp()
+                        AdbExecutor.dismissKeyguard()
+                    }
+                    sendCommandReceipt("亮屏指令通知", "亮屏指令已执行")
+                }
             }
 
             command.contains("考勤记录") -> {
@@ -265,7 +279,7 @@ class NotificationMonitorService : NotificationListenerService() {
                     appendLine("任务状态：${if (TaskScheduler.isRunning()) "运行中" else "已停止"}")
                     appendLine("悬浮权限：${if (Settings.canDrawOverlays(this@NotificationMonitorService)) "已获取" else "被拒绝"}")
                     appendLine("通知监听：${if (listenerConnected) "正常" else "断开"}")
-                    appendLine("截图服务：${if (ProjectionSession.isStateActive()) "正常" else "断开"}")
+                    appendLine("截图服务：${if (AdbExecutor.availableCached()) "正常" else "断开"}")
                     append(
                         "消息渠道：${
                             when (type) {
@@ -280,7 +294,7 @@ class NotificationMonitorService : NotificationListenerService() {
             }
 
             command.contains("截屏") -> {
-                if (ProjectionSession.isStateActive()) {
+                if (AdbExecutor.availableCached()) {
                     val busy = AutomationGate.isBusy()
                     openTargetAppForScreenshot()
                     sendCommandReceipt(
@@ -289,7 +303,7 @@ class NotificationMonitorService : NotificationListenerService() {
                         else "截屏指令已接收，正在处理"
                     )
                 } else {
-                    sendCommandReceipt("截屏状态通知", "截屏服务已断开，截屏失败")
+                    sendCommandReceipt("截屏状态通知", "ADB 调试不可用，截屏失败")
                 }
             }
 
@@ -312,13 +326,19 @@ class NotificationMonitorService : NotificationListenerService() {
             AutomationGate.withDevice(AutomationGate.Owner.REMOTE) {
                 val waitHint = waitHint(System.currentTimeMillis() - waitStartMillis)
                 try {
-                    if (!withContext(Dispatchers.Main) { openApplication() }) {
+                    // 远程指令可能息屏期到达，先亮屏 + 解锁（均幂等）
+                    AdbExecutor.wakeUp()
+                    AdbExecutor.dismissKeyguard()
+
+                    // 打开目标 app：openApplication 内部 ADB 优先，Intent 兜底
+                    val opened = openApplication()
+                    if (!opened) {
                         sendCommandReceipt(
-                            "打卡指令通知",
-                            "无法打开目标应用，远程打卡未执行$waitHint"
+                            "打卡指令通知", "无法打开目标应用，远程打卡未执行$waitHint"
                         )
                         return@withDevice
                     }
+
                     countdownTargetApp(waitTimeSeconds)
                     if (returnScreenshot) {
                         captureAndSendResult(
@@ -328,6 +348,9 @@ class NotificationMonitorService : NotificationListenerService() {
                         )
                     }
                     emitMonitorEvent(MonitorEvent.ReturnToApp)
+                    // 收尾息屏：延迟覆盖"回家"动作的完成时间
+                    delay(3_000L)
+                    AdbExecutor.screenOff()
                 } finally {
                     AutomationGate.markRemoteClockInFinished()
                 }
@@ -341,7 +364,13 @@ class NotificationMonitorService : NotificationListenerService() {
         serviceScope.launch {
             AutomationGate.withDevice(AutomationGate.Owner.REMOTE) {
                 val waitHint = waitHint(System.currentTimeMillis() - waitStartMillis)
-                if (!withContext(Dispatchers.Main) { openApplication() }) {
+                // 可能息屏期到达，先亮屏 + 解锁
+                AdbExecutor.wakeUp()
+                AdbExecutor.dismissKeyguard()
+
+                // 打开目标 app：openApplication 内部 ADB 优先，Intent 兜底
+                val opened = openApplication()
+                if (!opened) {
                     sendCommandReceipt(
                         "截屏状态通知",
                         "无法打开目标应用，截屏未执行$waitHint"
@@ -355,6 +384,8 @@ class NotificationMonitorService : NotificationListenerService() {
                     "截图完成，但是无法获取截图$waitHint"
                 )
                 emitMonitorEvent(MonitorEvent.ReturnToApp)
+                delay(3_000L)
+                AdbExecutor.screenOff()
             }
         }
     }
@@ -378,10 +409,8 @@ class NotificationMonitorService : NotificationListenerService() {
         successMessage: String,
         failureMessage: String
     ) {
-        val imagePath = CaptureImageService.requestCaptureScreen().await()
-        if (imagePath == null) {
-            sendCommandReceipt(title, "截屏请求超时")
-        } else if (imagePath.isEmpty()) {
+        val imagePath = AdbExecutor.captureScreen()
+        if (imagePath.isNullOrEmpty()) {
             sendCommandReceipt(title, failureMessage)
         } else {
             MessageDispatcher.sendAttachmentMessage(

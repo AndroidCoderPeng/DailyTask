@@ -7,9 +7,6 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.provider.Settings
-import android.util.Log
-import android.view.KeyEvent
-import android.view.MotionEvent
 import android.view.View
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
@@ -38,17 +35,15 @@ import com.pengxh.daily.app.extensions.toTimeEntity
 import com.pengxh.daily.app.service.FloatingWindowService
 import com.pengxh.daily.app.service.ForegroundRunningService
 import com.pengxh.daily.app.service.NotificationMonitorService
+import com.pengxh.daily.app.utils.AdbExecutor
 import com.pengxh.daily.app.utils.AppConfig
 import com.pengxh.daily.app.utils.ChinaHolidayManager
 import com.pengxh.daily.app.utils.Constant
 import com.pengxh.daily.app.utils.CustomWorkdayManager
 import com.pengxh.daily.app.utils.DailyTask
-import com.pengxh.daily.app.utils.GestureController
 import com.pengxh.daily.app.utils.Key
 import com.pengxh.daily.app.utils.LogFileManager
-import com.pengxh.daily.app.utils.MaskViewController
 import com.pengxh.daily.app.utils.MessageDispatcher
-import com.pengxh.daily.app.utils.ProjectionSession
 import com.pengxh.daily.app.utils.ResultSourceGuard
 import com.pengxh.daily.app.utils.TaskListState
 import com.pengxh.daily.app.utils.TaskScheduler
@@ -57,15 +52,11 @@ import com.pengxh.daily.app.vm.MainViewModel
 import com.pengxh.daily.app.widget.ChainLineDecoration
 import com.pengxh.daily.app.widget.DeletableEditText
 import com.pengxh.daily.app.widget.SettingItemView
-import dadb.AdbException
-import dadb.AdbKeyPair
-import dadb.Dadb
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import okhttp3.Dispatcher
-import java.io.File
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
@@ -73,15 +64,6 @@ import java.util.Locale
 class MainActivity : KotlinBaseActivity<ActivityMainBinding>() {
 
     private val permissionContract = ActivityResultContracts.StartActivityForResult()
-    private val privateKeyFile by lazy { File(filesDir, "adbkey") }
-    private val publicKeyFile by lazy { File(filesDir, "adbkey.pub") }
-    private val insetsController by lazy {
-        WindowCompat.getInsetsController(window, binding.rootView)
-    }
-    private val maskViewController by lazy { MaskViewController(this, binding, insetsController) }
-    private val gestureController by lazy {
-        GestureController(this, maskViewController, ::setMaskVisible)
-    }
     private val mainViewModel: MainViewModel by viewModels()
     private val clipboard by lazy { getSystemService(ClipboardManager::class.java) }
 
@@ -101,24 +83,6 @@ class MainActivity : KotlinBaseActivity<ActivityMainBinding>() {
 
     private val overlayPermissionLauncher = registerForActivityResult(permissionContract) {
         startFloatingWindowService()
-        lifecycleScope.launch(Dispatchers.IO) {
-            try {
-                val keyPair = AdbKeyPair.read(privateKeyFile, publicKeyFile)
-                Dadb.create("127.0.0.1", 5555, keyPair).use {
-                    val response = it.shell("echo ok")
-                    if (response.exitCode == 0 && response.output.trim() == "ok") {
-                        // 连接成功，说明 adb 远程调试已开启
-                        LogFileManager.writeLog("连接成功，adb 远程调试已开启")
-                    } else {
-                        LogFileManager.writeLog("连接失败，exitCode=${response.exitCode}, output=${response.output}")
-                    }
-                }
-            } catch (e: AdbException) {
-                LogFileManager.writeLog("传输失败: ${e.message}")
-            } catch (e: Exception) {
-                LogFileManager.writeLog("其他错误: ${e.message}")
-            }
-        }
     }
 
     override fun initViewBinding(): ActivityMainBinding {
@@ -152,11 +116,10 @@ class MainActivity : KotlinBaseActivity<ActivityMainBinding>() {
         )
     }
 
-    private fun isMaskModeOn(): Boolean = AppConfig.loadInt(Constant.REMOTE_MASK_MODE_KEY, -1) == 1
-
     override fun initOnCreate(savedInstanceState: Bundle?) {
-        if (!privateKeyFile.exists()) {
-            AdbKeyPair.generate(privateKeyFile, publicKeyFile)
+        AdbExecutor.ensureKeyPair()
+        lifecycleScope.launch(Dispatchers.IO) {
+            AdbExecutor.isAvailable()
         }
 
         binding.contentView.background = WatermarkDrawable(this, DailyTask.getWatermarkText())
@@ -166,17 +129,6 @@ class MainActivity : KotlinBaseActivity<ActivityMainBinding>() {
         startCoreServices()
 
         updateResetTimeText()
-
-        // 初始态读持久化存档（未存过默认开启）
-        binding.screenOffItem.switchView.isChecked = isMaskModeOn()
-        binding.screenOffItem.switchView.setOnCheckedChangeListener { _, checked ->
-            saveMaskMode(checked)
-            if (checked) "伪息屏已开启，回到首页后生效".show(this)
-            else "伪息屏已关闭，请注意！".show(this)
-        }
-        binding.screenOffItem.setOnClickListener {
-            binding.screenOffItem.switchView.toggle()
-        }
 
         // 兜底检查是否有错过的每日重置
         checkMissedReset()
@@ -271,7 +223,6 @@ class MainActivity : KotlinBaseActivity<ActivityMainBinding>() {
         if (!Settings.canDrawOverlays(this)) {
             "悬浮窗权限未开启，部分功能可能无法正常使用".show(this)
         }
-        showMaskOnForeground()
         updateToolbarTitle()
 
         // 配置页可能修改了随机时间开关/范围，回来时重绑定列表刷新 randomTimeView
@@ -282,52 +233,13 @@ class MainActivity : KotlinBaseActivity<ActivityMainBinding>() {
         super.onNewIntent(intent)
         LogFileManager.writeLog("onNewIntent: $packageName 回到前台")
 
-        if (ProjectionSession.isStateActive()) {
-            LogFileManager.writeLog("截屏服务正常：MediaProjection 有效")
-        } else {
-            LogFileManager.writeLog("截屏服务异常：MediaProjection 已失效")
-            if (AppConfig.loadInt(Constant.RESULT_SOURCE_KEY, Constant.DEFAULT_INDEX) == 1) {
-                "截屏服务已断开，请重新授权".show(this)
-                ResultSourceGuard.reconcile()
-            }
+        if (AppConfig.loadInt(Constant.RESULT_SOURCE_KEY, Constant.DEFAULT_INDEX) == 1
+            && !AdbExecutor.availableCached()
+        ) {
+            LogFileManager.writeLog("ADB 调试不可用")
+            "ADB 调试不可用，请检查设备无线调试设置".show(this)
+            ResultSourceGuard.reconcile()
         }
-
-        // 回到前台无条件显示蒙层（省电），与任务是否开启无关
-        showMaskOnForeground()
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        maskViewController.destroy()
-    }
-
-    /**
-     * 窗口重新获得焦点时兜底隐藏系统栏
-     *
-     * decorView.post 执行的时机可能早于窗口真正拿到焦点，此时 hide() 可能失效，
-     * 因此这里再补一次，确保伪灭屏状态下状态栏一定是隐藏的
-     * */
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
-        super.onWindowFocusChanged(hasFocus)
-        if (hasFocus && maskViewController.isMaskVisible()) {
-            maskViewController.hideSystemBars()
-        }
-    }
-
-    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
-            val maskVisible = !maskViewController.isMaskVisible()
-            setMaskVisible(maskVisible)
-            return true
-        }
-        return super.onKeyDown(keyCode, event)
-    }
-
-    override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {
-        ev?.let {
-            gestureController.onTouchEvent(it)
-        }
-        return super.dispatchTouchEvent(ev)
     }
 
     /**
@@ -344,7 +256,9 @@ class MainActivity : KotlinBaseActivity<ActivityMainBinding>() {
             overlayPermissionLauncher.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
         }
 
-        Intent(this, ForegroundRunningService::class.java).apply { startForegroundService(this) }
+        Intent(this, ForegroundRunningService::class.java).apply {
+            startForegroundService(this)
+        }
     }
 
     private fun observeChinaHoliday() {
@@ -531,8 +445,6 @@ class MainActivity : KotlinBaseActivity<ActivityMainBinding>() {
     private fun handleMonitorEvent(event: MonitorEvent) {
         when (event) {
             is MonitorEvent.ClockInSuccess -> backToMainActivity()
-            is MonitorEvent.ShowMaskCommand -> setMaskVisible(true)
-            is MonitorEvent.HideMaskCommand -> setMaskVisible(false)
             is MonitorEvent.ReturnToApp -> backToMainActivity()
         }
     }
@@ -645,32 +557,6 @@ class MainActivity : KotlinBaseActivity<ActivityMainBinding>() {
         }
     }
 
-    private fun showMaskOnForeground() {
-        window.decorView.post { setMaskVisible(isMaskModeOn()) }
-    }
-
-    /**
-     * 切换蒙层显示状态，并同步隐藏系统栏
-     * */
-    private fun setMaskVisible(visible: Boolean) {
-        if (visible) {
-            maskViewController.hideSystemBars()
-            if (!maskViewController.isMaskVisible()) {
-                maskViewController.showMaskView()
-            }
-        } else if (maskViewController.isMaskVisible()) {
-            maskViewController.hideMaskView()
-        }
-    }
-
-    private fun saveMaskMode(visible: Boolean) {
-        val value = if (visible) 1 else 0
-        // 状态没变就不写盘，避免每次回前台都产生一次无意义的 SP 写入
-        if (AppConfig.loadInt(Constant.REMOTE_MASK_MODE_KEY, -1) != value) {
-            AppConfig.saveInt(Constant.REMOTE_MASK_MODE_KEY, value)
-        }
-    }
-
     private fun doStopTask() {
         if (!TaskScheduler.isRunning()) return
         TaskScheduler.stopTask()
@@ -678,16 +564,24 @@ class MainActivity : KotlinBaseActivity<ActivityMainBinding>() {
     }
 
     private fun backToMainActivity() {
-        if (AppConfig.loadBoolean(Constant.BACK_TO_HOME_KEY, true)) {
-            //模拟点击Home键
-            startActivity(Intent(Intent.ACTION_MAIN).apply {
-                addCategory(Intent.CATEGORY_HOME)
-            })
-            lifecycleScope.launch {
-                delay(1000)
-                this@MainActivity.navigatePageTo<MainActivity>()
+        lifecycleScope.launch {
+            val backToHome = AppConfig.loadBoolean(Constant.BACK_TO_HOME_KEY, true)
+            val adbReturned = withContext(Dispatchers.IO) {
+                runCatching {
+                    val homeOk = if (backToHome) AdbExecutor.backHome() else true
+                    delay(1000)
+                    homeOk && AdbExecutor.launchSelf()
+                }.getOrDefault(false)
             }
-        } else {
+            if (adbReturned) return@launch
+
+            // adb 不可用时走旧 Intent 逻辑兜底
+            if (backToHome) {
+                startActivity(Intent(Intent.ACTION_MAIN).apply {
+                    addCategory(Intent.CATEGORY_HOME)
+                })
+                delay(1000)
+            }
             navigatePageTo<MainActivity>()
         }
     }
@@ -721,7 +615,16 @@ class MainActivity : KotlinBaseActivity<ActivityMainBinding>() {
      * */
     private fun startFloatingWindowService() {
         if (!Settings.canDrawOverlays(this)) return
-        Intent(this, FloatingWindowService::class.java).apply { startService(this) }
+        Intent(this, FloatingWindowService::class.java).apply {
+            startService(this)
+        }
+        lifecycleScope.launch(Dispatchers.IO) {
+            val ok = AdbExecutor.isAvailable()
+            LogFileManager.writeLog(
+                if (ok) "连接成功，adb 远程调试已开启"
+                else "连接失败，adb 远程调试未开启或端口不正确"
+            )
+        }
     }
 
     /**

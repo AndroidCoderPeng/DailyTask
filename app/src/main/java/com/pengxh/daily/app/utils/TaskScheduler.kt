@@ -8,7 +8,6 @@ import com.pengxh.daily.app.extensions.formatTime
 import com.pengxh.daily.app.extensions.notificationEnable
 import com.pengxh.daily.app.extensions.openApplication
 import com.pengxh.daily.app.extensions.resolveExecutionTime
-import com.pengxh.daily.app.service.CaptureImageService
 import com.pengxh.daily.app.service.ForegroundRunningService
 import com.pengxh.daily.app.sqlite.DatabaseWrapper
 import com.pengxh.daily.app.sqlite.bean.DailyTaskBean
@@ -71,6 +70,8 @@ object TaskScheduler {
     @Volatile
     private var clockInWaitDeadlineMillis: Long? = null
 
+    @Volatile
+    private var clockInNotice: String? = null
     private var lastProcessedDate: LocalDate? = null
     private val resetWaitWakeupChannel = Channel<Unit>(Channel.CONFLATED)
 
@@ -322,6 +323,15 @@ object TaskScheduler {
             MessageDispatcher.sendNotificationDownAlert()
         }
 
+        // Dadb 探活：无投影兜底后这是唯一防线，失败提前告警
+        if (!AdbExecutor.isAvailable()) {
+            MessageDispatcher.sendMessage(
+                "ADB 调试探活告警",
+                "adb 不可用（127.0.0.1:${AppConfig.loadInt(Constant.ADB_PORT_KEY, 5555)}），" +
+                        "本次任务将降级为 Intent 模式且无法截屏，请检查设备无线调试设置"
+            )
+        }
+
         for (task in schedule) {
             val now = System.currentTimeMillis()
 
@@ -342,24 +352,22 @@ object TaskScheduler {
             // 非钉钉目标仅支持截屏来源，投影失效则剩余任务均无法获取打卡结果，跳过并说明根因
             val resultSource = ResultSourceGuard.reconcile()
             val targetApp = Constant.getTargetApp()
-            if (targetApp != Constant.DING_DING && (resultSource != 1 || !ProjectionSession.isStateActive())) {
+            if (targetApp != Constant.DING_DING && resultSource == Constant.DEFAULT_INDEX) {
                 val remainingCount = schedule.size - task.displayIndex + 1
                 skippedCount += remainingCount
                 screenshotAuthInvalid = true
                 LogFileManager.writeLog(
-                    "非钉钉目标仅支持截屏来源，截屏授权已失效，跳过剩余 $remainingCount 个任务"
+                    "非钉钉目标仅支持截屏来源，ADB 调试不可用，跳过剩余 $remainingCount 个任务"
                 )
                 MessageDispatcher.sendMessage(
                     "任务跳过通知",
-                    "截屏授权已失效，剩余 $remainingCount 个任务已跳过，需人工重新授权后恢复"
+                    "ADB 调试不可用，剩余 $remainingCount 个任务已跳过，请检查设备无线调试设置"
                 )
                 for (remaining in schedule) {
                     if (remaining.displayIndex < task.displayIndex) continue
                     _tipsEvent.tryEmit(
                         TipsEvent.TaskSkipped(
-                            remaining.displayIndex,
-                            remaining.plannedTime,
-                            "截屏授权已失效"
+                            remaining.displayIndex, remaining.plannedTime, "ADB 调试不可用"
                         )
                     )
                 }
@@ -392,10 +400,8 @@ object TaskScheduler {
             val waitTimeSeconds = AppConfig.loadInt(
                 Constant.WAIT_TIME_KEY, Constant.DEFAULT_WAIT_TIME
             )
+            val killAfterTask = AppConfig.loadBoolean(Constant.KILL_TARGET_APP_KEY, false)
 
-            // 竞态保护：select 只取先完成的分支，另一个自动取消
-            var hasCaptured = false
-            var captureDeferred: CompletableDeferred<String?>? = null
             val clockInSignal = CompletableDeferred<Unit>()
             var timeoutJob: Job? = null
             val schedulerScope = this
@@ -408,7 +414,16 @@ object TaskScheduler {
                 clockInDeferred = clockInSignal
                 var result: TaskOutcome
                 try {
-                    if (!DailyTaskApplication.get().openApplication()) {
+                    // 前置节点：亮屏 → 解锁 → 前置 kill（均幂等）
+                    AdbExecutor.wakeUp()
+                    AdbExecutor.dismissKeyguard()
+                    if (killAfterTask) {
+                        AdbExecutor.forceStop(targetApp)
+                    }
+
+                    // 打开目标 App：openApplication 内部 ADB 优先，Intent 兜底
+                    val opened = DailyTaskApplication.get().openApplication()
+                    if (!opened) {
                         requestStopDueToError("无法打开目标应用，任务已停止")
                         result = TaskOutcome.STOPPED
                     } else {
@@ -417,19 +432,7 @@ object TaskScheduler {
 
                         val activeTimeoutJob = schedulerScope.launch {
                             updateCountdownWithNotification(waitTimeSeconds * 1000L) { remaining ->
-                                val tick = (remaining / 1000).toInt()
-                                FloatingWindowController.updateTime(tick)
-
-                                // 最后 5 秒兜底截屏（只触发一次）
-                                if (waitTimeSeconds > 5 && tick <= 5 && !hasCaptured) {
-                                    val resultSource = AppConfig.loadInt(
-                                        Constant.RESULT_SOURCE_KEY, Constant.DEFAULT_INDEX
-                                    )
-                                    if (resultSource == 1) {
-                                        hasCaptured = true
-                                        captureDeferred = CaptureImageService.requestCaptureScreen()
-                                    }
-                                }
+                                FloatingWindowController.updateTime((remaining / 1000).toInt())
                             }
                         }
                         timeoutJob = activeTimeoutJob
@@ -451,40 +454,56 @@ object TaskScheduler {
                     }
                 }
 
-                // 超时路径——打卡失败，回到主页 + 兜底通知 + 继续下一个任务
-                // （在执行权内完成，避免与远程指令抢同一帧）
-                if (result == TaskOutcome.TIMEOUT) {
-                    _returnToApp.tryEmit(Unit)
+                when (result) {
+                    TaskOutcome.TIMEOUT -> {
+                        // a. 截屏落盘（红线：先截屏后 kill）；null（失败）归一为 ""
+                        val imagePath = AdbExecutor.captureScreen() ?: ""
 
-                    // 发送兜底截图给用户
-                    if (hasCaptured) {
-                        // Deferred 内部已有 5s 超时兜底，await() 不会无限挂起
-                        when (val imagePath = captureDeferred?.await()) {
-                            null -> MessageDispatcher.sendMessage(
-                                "任务执行结果通知", "截屏请求超时，无法获取截图"
+                        // b. 善后 kill
+                        if (killAfterTask) {
+                            AdbExecutor.forceStop(targetApp)
+                        }
+
+                        // c. 回家
+                        _returnToApp.tryEmit(Unit)
+
+                        // d. 发结果
+                        if (imagePath.isEmpty()) {
+                            MessageDispatcher.sendMessage(
+                                "任务执行结果通知", "Adb 截屏失败，无法获取图像"
                             )
-
-                            "" -> MessageDispatcher.sendMessage(
-                                "任务执行结果通知", "截屏失败，无法获取图像"
-                            )
-
-                            else -> MessageDispatcher.sendAttachmentMessage(
+                        } else {
+                            MessageDispatcher.sendAttachmentMessage(
                                 "任务执行结果通知", "任务执行结果见附件", imagePath
                             )
                         }
-                    } else {
-                        // 通知模式：无截图，纯文本提醒
-                        // 期间若有远程打卡指令，本次未监听到成功属正常（已被指令代打卡）
-                        val remoteHint = if (AutomationGate.hasRecentRemoteClockIn()) {
-                            "（由远程打卡指令处理），请以指令结果为准"
-                        } else {
-                            "，请手动检查是否打卡成功"
-                        }
-                        MessageDispatcher.sendMessage(
-                            "任务执行结果通知", "本次任务未监听到打卡成功$remoteHint"
-                        )
                     }
+
+                    TaskOutcome.SUCCESS -> {
+                        // b. 善后 kill（打卡成功通知已被监听收到，杀进程不影响结果）
+                        if (killAfterTask) {
+                            AdbExecutor.forceStop(targetApp)
+                        }
+
+                        // c. 回家
+                        _returnToApp.tryEmit(Unit)
+
+                        // d. 发结果（打卡成功通知原文，由 notifyClockIn 携带）
+                        clockInNotice?.let {
+                            MessageDispatcher.sendMessage("", it)
+                        }
+                        clockInNotice = null
+                    }
+
+                    TaskOutcome.STOPPED -> Unit
                 }
+
+                // 息屏：统一收尾最后一步，延迟覆盖 UI 层"回家"动作（backHome + 拉起自己含 1s 间隔）
+                if (result != TaskOutcome.STOPPED) {
+                    delay(3_000L)
+                    AdbExecutor.screenOff()
+                }
+
                 result
             }
 
@@ -503,7 +522,7 @@ object TaskScheduler {
         // ====== 全部完成 ======
         val message = when {
             successCount + failureCount == 0 && skippedCount == 0 -> "无任务可供执行"
-            successCount + failureCount == 0 && screenshotAuthInvalid -> "截屏授权已失效，剩余 $skippedCount 个任务已跳过，需人工重新授权后恢复截屏打卡"
+            successCount + failureCount == 0 && screenshotAuthInvalid -> "ADB 调试不可用，剩余 $skippedCount 个任务已跳过，请检查设备无线调试设置"
             successCount + failureCount == 0 -> "今日所有任务均已过期，跳过（$skippedCount 个），无需执行"
 
             skippedCount > 0 -> "今日任务处理完毕（成功 $successCount 个，失败 $failureCount 个，跳过 $skippedCount 个）"
@@ -571,8 +590,11 @@ object TaskScheduler {
     /**
      * 打卡成功通知
      * 仅接受当前任务等待窗口内的通知，避免迟到通知完成后续任务。
+     *
+     * @return true 表示通知已被调度器消费（回家/发结果由调度器收尾统一处理）；
+     *         false 表示当前无调度等待窗口（手动打卡场景），调用方保持旧行为
      */
-    fun notifyClockIn(postedAtMillis: Long): Boolean {
+    fun notifyClockIn(postedAtMillis: Long, notice: String? = null): Boolean {
         val signal = clockInDeferred ?: return false
         val windowStartMillis = clockInWaitStartedAtMillis ?: return false
         val windowDeadlineMillis = clockInWaitDeadlineMillis
@@ -585,6 +607,7 @@ object TaskScheduler {
             LogFileManager.writeLog("忽略远程打卡指令产生的成功通知：$postedAtMillis")
             return false
         }
+        clockInNotice = notice
         return signal.complete(Unit)
     }
 

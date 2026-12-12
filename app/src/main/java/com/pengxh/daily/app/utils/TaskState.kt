@@ -33,7 +33,7 @@ enum class TaskState(val label: String) {
     FAILED("失败"),
 
     /**
-     * 已过期 / 截屏授权失效 / 今日非工作日
+     * 已过期 / ADB 失效 / 今日非工作日
      * */
     SKIPPED("已跳过");
 

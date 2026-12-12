@@ -10,15 +10,5 @@ sealed class MonitorEvent {
      * */
     data object ClockInSuccess : MonitorEvent()
 
-    /**
-     * 远程"息屏"指令
-     * */
-    data object ShowMaskCommand : MonitorEvent()
-
-    /**
-     * 远程"亮屏"指令
-     * */
-    data object HideMaskCommand : MonitorEvent()
-
     data object ReturnToApp : MonitorEvent()
 }

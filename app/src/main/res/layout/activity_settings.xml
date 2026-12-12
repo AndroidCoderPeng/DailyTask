@@ -193,18 +193,10 @@
                     android:showDividers="middle">
 
                     <com.pengxh.daily.app.widget.SettingItemView
-                        android:id="@+id/gestureItem"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        app:itemDesc="单指上下滑动开启 / 关闭伪灭屏"
-                        app:itemRightType="toggle"
-                        app:itemTitle="手势辅助" />
-
-                    <com.pengxh.daily.app.widget.SettingItemView
                         android:id="@+id/powerSaveItem"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        app:itemDesc="降低倒计时与蒙层动画刷新频率"
+                        app:itemDesc="降低倒计时刷新频率"
                         app:itemRightType="toggle"
                         app:itemTitle="省电模式" />
 

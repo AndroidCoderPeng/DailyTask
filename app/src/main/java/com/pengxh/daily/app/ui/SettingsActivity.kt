@@ -5,10 +5,8 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
-import android.media.projection.MediaProjectionManager
 import android.os.Bundle
 import android.provider.Settings
-import android.util.Log
 import android.view.View
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
@@ -26,7 +24,6 @@ import com.pengxh.daily.app.R
 import com.pengxh.daily.app.adapter.TargetAppAdapter
 import com.pengxh.daily.app.base.KotlinBaseActivity
 import com.pengxh.daily.app.databinding.ActivitySettingsBinding
-import com.pengxh.daily.app.events.ProjectionEvent
 import com.pengxh.daily.app.extensions.appLabel
 import com.pengxh.daily.app.extensions.convertColor
 import com.pengxh.daily.app.extensions.isApplicationExist
@@ -38,16 +35,15 @@ import com.pengxh.daily.app.extensions.show
 import com.pengxh.daily.app.extensions.showActionSheet
 import com.pengxh.daily.app.extensions.showCustomDialog
 import com.pengxh.daily.app.model.TargetAppInfo
-import com.pengxh.daily.app.service.CaptureImageService
 import com.pengxh.daily.app.service.FloatingWindowService
 import com.pengxh.daily.app.service.NotificationMonitorService
+import com.pengxh.daily.app.utils.AdbExecutor
 import com.pengxh.daily.app.utils.AppConfig
 import com.pengxh.daily.app.utils.ChinaHolidayManager
 import com.pengxh.daily.app.utils.Constant
 import com.pengxh.daily.app.utils.DailyTask
 import com.pengxh.daily.app.utils.LogFileManager
 import com.pengxh.daily.app.utils.MessageDispatcher
-import com.pengxh.daily.app.utils.ProjectionSession
 import com.pengxh.daily.app.utils.WatermarkDrawable
 import com.pengxh.daily.app.widget.LoadingDialog
 import kotlinx.coroutines.Dispatchers
@@ -68,8 +64,6 @@ class SettingsActivity : KotlinBaseActivity<ActivitySettingsBinding>() {
     private val channels = listOf("企业微信", "QQ邮箱")
     private val permissionContract by lazy { ActivityResultContracts.StartActivityForResult() }
     private val notificationContract by lazy { ActivityResultContracts.StartActivityForResult() }
-    private val projectionContract by lazy { ActivityResultContracts.StartActivityForResult() }
-    private val mpr by lazy { getSystemService(MediaProjectionManager::class.java) }
     private var syncingSwitchState = false
 
     override fun initViewBinding(): ActivitySettingsBinding {
@@ -117,34 +111,6 @@ class SettingsActivity : KotlinBaseActivity<ActivitySettingsBinding>() {
                     }
                 } else {
                     clearResultSourceChecked(binding.noticeRadioButton.id)
-                }
-            }
-        }
-
-        lifecycleScope.launch {
-            CaptureImageService.projectionEvents.collect { event ->
-                when (event) {
-                    ProjectionEvent.Ready -> {
-                        val sourceType = AppConfig.loadInt(
-                            Constant.RESULT_SOURCE_KEY, Constant.DEFAULT_INDEX
-                        )
-                        if (sourceType == 1) {
-                            setResultSourceChecked(binding.captureRadioButton.id)
-                            clearResultSourceChecked(binding.noticeRadioButton.id)
-                        }
-                    }
-
-                    ProjectionEvent.Failed -> {
-                        clearResultSourceChecked(binding.captureRadioButton.id)
-                        if (notificationEnable() && Constant.isDingDing()) {
-                            AppConfig.saveInt(Constant.RESULT_SOURCE_KEY, 0)
-                            setResultSourceChecked(binding.noticeRadioButton.id)
-                            clearResultSourceChecked(binding.captureRadioButton.id)
-                            "截屏服务已断开，已切换到通知模式".show(context)
-                        } else {
-                            clearResultSourceChecked(binding.noticeRadioButton.id)
-                        }
-                    }
                 }
             }
         }
@@ -200,30 +166,6 @@ class SettingsActivity : KotlinBaseActivity<ActivitySettingsBinding>() {
         }
     }
 
-    private val projectionLauncher = registerForActivityResult(projectionContract) {
-        if (it.resultCode != RESULT_OK) {
-            "用户拒绝授权".show(this)
-            return@registerForActivityResult
-        }
-
-        val data = it.data ?: run {
-            "授权失败".show(this)
-            return@registerForActivityResult
-        }
-
-        if (ProjectionSession.isStateActive()) {
-            Log.d(kTag, "MediaProjection already active, skipping creation")
-            return@registerForActivityResult
-        }
-
-        AppConfig.saveInt(Constant.RESULT_SOURCE_KEY, 1)
-        Intent(this, CaptureImageService::class.java).apply {
-            putExtra("resultCode", it.resultCode)
-            putExtra("data", data)
-            startForegroundService(this)
-        }
-    }
-
     override fun initEvent() {
         // ================== 服务与权限 ==================
         binding.floatingItem.switchView.setOnClickListener {
@@ -266,12 +208,16 @@ class SettingsActivity : KotlinBaseActivity<ActivitySettingsBinding>() {
                 }
 
                 binding.captureRadioButton.id -> {
-                    if (ProjectionSession.isStateActive()) {
-                        AppConfig.saveInt(Constant.RESULT_SOURCE_KEY, 1)
-                    } else {
-                        "请先授权截屏服务".show(this)
-                        setResultSourceChecked(null)
-                        projectionLauncher.launch(mpr.createScreenCaptureIntent())
+                    lifecycleScope.launch {
+                        val adbReady = withContext(Dispatchers.IO) {
+                            AdbExecutor.isAvailable()
+                        }
+                        if (adbReady) {
+                            AppConfig.saveInt(Constant.RESULT_SOURCE_KEY, 1)
+                        } else {
+                            "ADB 调试不可用，请检查设备无线调试设置".show(context)
+                            setResultSourceChecked(null)
+                        }
                     }
                 }
             }
@@ -290,24 +236,24 @@ class SettingsActivity : KotlinBaseActivity<ActivitySettingsBinding>() {
             if (syncingSwitchState) {
                 return@setOnCheckedChangeListener
             }
-            if (isChecked && !ProjectionSession.isStateActive()) {
-                syncingSwitchState = true
-                binding.remoteClockInCaptureItem.switchView.isChecked = false
-                syncingSwitchState = false
-                "请先打开截屏服务".show(this)
+            if (!isChecked) {
+                AppConfig.saveBoolean(Constant.REMOTE_CLOCK_IN_CAPTURE_KEY, false)
                 return@setOnCheckedChangeListener
             }
-            AppConfig.saveBoolean(Constant.REMOTE_CLOCK_IN_CAPTURE_KEY, isChecked)
+            lifecycleScope.launch {
+                val adbReady = withContext(Dispatchers.IO) { AdbExecutor.isAvailable() }
+                if (!adbReady) {
+                    syncingSwitchState = true
+                    binding.remoteClockInCaptureItem.switchView.isChecked = false
+                    syncingSwitchState = false
+                    "ADB 调试不可用，请检查设备无线调试设置".show(this@SettingsActivity)
+                    return@launch
+                }
+                AppConfig.saveBoolean(Constant.REMOTE_CLOCK_IN_CAPTURE_KEY, true)
+            }
         }
 
         // ================== 行为偏好 ==================
-        binding.gestureItem.switchView.setOnCheckedChangeListener { _, isChecked ->
-            if (syncingSwitchState) {
-                return@setOnCheckedChangeListener
-            }
-            AppConfig.saveBoolean(Constant.GESTURE_DETECTOR_KEY, isChecked)
-        }
-
         binding.powerSaveItem.switchView.setOnCheckedChangeListener { _, isChecked ->
             if (syncingSwitchState) {
                 return@setOnCheckedChangeListener
@@ -339,24 +285,14 @@ class SettingsActivity : KotlinBaseActivity<ActivitySettingsBinding>() {
         }
 
         binding.openTestItem.setOnClickListener {
-            openApplication()
+            lifecycleScope.launch { openApplication() }
         }
 
         binding.captureTestItem.setOnClickListener {
-            if (!ProjectionSession.isStateActive()) {
-                "请先授权截屏服务".show(this)
-                return@setOnClickListener
-            }
-
-            // 触发截屏并等待截屏结果
             lifecycleScope.launch {
-                val imagePath = CaptureImageService.requestCaptureScreen().await()
-                if (imagePath == null) {
-                    "截屏请求超时，请重试".show(context)
-                    return@launch
-                }
-                if (imagePath.isEmpty()) {
-                    "截图失败，无法获取图像".show(context)
+                val imagePath = withContext(Dispatchers.IO) { AdbExecutor.captureScreen() }
+                if (imagePath.isNullOrEmpty()) {
+                    "截屏失败（ADB 不可用或 screencap 失败），请检查无线调试设置".show(context)
                     return@launch
                 }
 
@@ -439,17 +375,22 @@ class SettingsActivity : KotlinBaseActivity<ActivitySettingsBinding>() {
                                 commitTargetApp(selected, dialog)
                             }
 
-                            // 钉钉之外一律截屏；截屏未授权则阻断
-                            ProjectionSession.isStateActive() -> {
-                                AppConfig.saveInt(Constant.RESULT_SOURCE_KEY, 1)
-                                setResultSourceChecked(binding.captureRadioButton.id)
-                                clearResultSourceChecked(binding.noticeRadioButton.id)
-                                commitTargetApp(selected, dialog)
+                            else -> {
+                                lifecycleScope.launch {
+                                    val adbReady =
+                                        withContext(Dispatchers.IO) { AdbExecutor.isAvailable() }
+                                    if (adbReady) {
+                                        AppConfig.saveInt(Constant.RESULT_SOURCE_KEY, 1)
+                                        setResultSourceChecked(binding.captureRadioButton.id)
+                                        clearResultSourceChecked(binding.noticeRadioButton.id)
+                                        commitTargetApp(selected, dialog)
+                                    } else if (isDingDing) {
+                                        "请先打开通知监听，或检查 ADB 调试设置".show(context)
+                                    } else {
+                                        "非钉钉应用仅支持截屏结果，请检查 ADB 调试设置".show(context)
+                                    }
+                                }
                             }
-
-                            isDingDing -> "请先打开通知监听或截屏服务".show(context)
-
-                            else -> "非钉钉应用仅支持截屏结果，请先打开截屏服务".show(context)
                         }
                     }
                 }
@@ -554,33 +495,43 @@ class SettingsActivity : KotlinBaseActivity<ActivitySettingsBinding>() {
 
         // 根据实际服务状态与 sourceType 设置 radio button
         val sourceType = AppConfig.loadInt(Constant.RESULT_SOURCE_KEY, Constant.DEFAULT_INDEX)
-        if (sourceType == 0) {
-            if (notificationEnable() && Constant.isDingDing()) {
-                setResultSourceChecked(binding.noticeRadioButton.id)
-                clearResultSourceChecked(binding.captureRadioButton.id)
-            } else {
-                clearResultSourceChecked(binding.noticeRadioButton.id)
-                clearResultSourceChecked(binding.captureRadioButton.id)
-                if (!Constant.isDingDing()) {
-                    if (ProjectionSession.isStateActive()) {
+        lifecycleScope.launch {
+            val adbReady = withContext(Dispatchers.IO) {
+                AdbExecutor.isAvailable()
+            }
+            when {
+                sourceType == 0 && notificationEnable() && Constant.isDingDing() -> {
+                    setResultSourceChecked(binding.noticeRadioButton.id)
+                    clearResultSourceChecked(binding.captureRadioButton.id)
+                }
+
+                sourceType == 1 && adbReady -> {
+                    setResultSourceChecked(binding.captureRadioButton.id)
+                    clearResultSourceChecked(binding.noticeRadioButton.id)
+                }
+
+                else -> {
+                    if (!Constant.isDingDing() && adbReady) {
+                        // 非钉钉自愈：ADB 可用则自动切回截屏来源（原投影自愈的等价迁移）
                         AppConfig.saveInt(Constant.RESULT_SOURCE_KEY, 1)
+                        setResultSourceChecked(binding.captureRadioButton.id)
+                        clearResultSourceChecked(binding.noticeRadioButton.id)
                     } else {
-                        AppConfig.saveInt(Constant.RESULT_SOURCE_KEY, Constant.DEFAULT_INDEX)
+                        setResultSourceChecked(null)
+                        when {
+                            sourceType == 0 && (!notificationEnable() || !Constant.isDingDing()) ->
+                                AppConfig.saveInt(
+                                    Constant.RESULT_SOURCE_KEY, Constant.DEFAULT_INDEX
+                                )
+
+                            sourceType == 1 && !adbReady ->
+                                AppConfig.saveInt(
+                                    Constant.RESULT_SOURCE_KEY, Constant.DEFAULT_INDEX
+                                )
+                        }
                     }
                 }
             }
-        } else if (sourceType == 1) {
-            // 如果是截屏服务，那还要考虑该服务是否正常开启
-            if (ProjectionSession.isStateActive()) {
-                setResultSourceChecked(binding.captureRadioButton.id)
-                clearResultSourceChecked(binding.noticeRadioButton.id)
-            } else {
-                clearResultSourceChecked(binding.captureRadioButton.id)
-                clearResultSourceChecked(binding.noticeRadioButton.id)
-            }
-        } else {
-            clearResultSourceChecked(binding.captureRadioButton.id)
-            clearResultSourceChecked(binding.noticeRadioButton.id)
         }
 
         // 通知监听开关只反映系统授权状态（授权入口在 initEvent 中）
@@ -608,8 +559,6 @@ class SettingsActivity : KotlinBaseActivity<ActivitySettingsBinding>() {
 
         syncingSwitchState = true
         try {
-            binding.gestureItem.switchView.isChecked =
-                AppConfig.loadBoolean(Constant.GESTURE_DETECTOR_KEY, true)
             binding.backHomeItem.switchView.isChecked =
                 AppConfig.loadBoolean(Constant.BACK_TO_HOME_KEY, true)
             binding.powerSaveItem.switchView.isChecked =

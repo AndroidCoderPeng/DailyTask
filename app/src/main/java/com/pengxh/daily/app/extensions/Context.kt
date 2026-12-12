@@ -11,7 +11,9 @@ import android.os.Environment
 import android.util.Log
 import androidx.core.app.NotificationManagerCompat
 import com.pengxh.daily.app.model.TargetAppInfo
+import com.pengxh.daily.app.utils.AdbExecutor
 import com.pengxh.daily.app.utils.Constant
+import com.pengxh.daily.app.utils.LogFileManager
 import java.io.File
 import java.io.IOException
 
@@ -94,6 +96,24 @@ fun Context.appLabel(packageName: String): String = try {
 }
 
 /**
+ * 解析指定包名的 launcher 入口组件，未安装或解析失败返回 null
+ */
+fun Context.resolveLauncherComponent(packageName: String): ComponentName? {
+    val intent = Intent(Intent.ACTION_MAIN).apply {
+        addCategory(Intent.CATEGORY_LAUNCHER)
+        setPackage(packageName)
+    }
+    val activities = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        packageManager.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0))
+    } else {
+        packageManager.queryIntentActivities(intent, 0)
+    }
+    return activities.firstOrNull()?.let {
+        ComponentName(it.activityInfo.packageName, it.activityInfo.name)
+    }
+}
+
+/**
  * 判断指定包名的应用是否存在
  */
 fun Context.isApplicationExist(packageName: String): Boolean {
@@ -111,12 +131,11 @@ fun Context.isApplicationExist(packageName: String): Boolean {
 }
 
 /**
- * 打开指定包名的 apk，之后执行回调
+ * 打开指定包名的 apk：优先通过 ADB 启动，失败降级 Intent
  *
- * @param onOpened 目标 App 成功打开后执行的回调（如启动超时计时器）
  * @return 是否成功启动目标 App
  */
-fun Context.openApplication(onOpened: (() -> Unit)? = null): Boolean {
+suspend fun Context.openApplication(): Boolean {
     val targetApp = Constant.getTargetApp()
     Log.d("Ex-Context", "openApplication: $targetApp")
     if (!isApplicationExist(targetApp)) {
@@ -124,33 +143,34 @@ fun Context.openApplication(onOpened: (() -> Unit)? = null): Boolean {
         return false
     }
 
-    // 跳转目标应用
+    val component = resolveLauncherComponent(targetApp)
+        ?: run {
+            "未找到目标应用的启动入口，包名：$targetApp".show(this)
+            return false
+        }
+
+    // ADB 优先启动
+    if (AdbExecutor.openApp(component)) {
+        LogFileManager.writeLog("通过 ADB 启动目标软件成功")
+        return true
+    }
+
+    // Intent 兜底：必须带显式组件，隐式解析在部分设备/目标应用上会失败
     val intent = Intent(Intent.ACTION_MAIN, null).apply {
         addCategory(Intent.CATEGORY_LAUNCHER)
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         setPackage(targetApp)
+        this.component = component
     }
-    val activities = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        packageManager.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0))
-    } else {
-        packageManager.queryIntentActivities(intent, 0)
-    }
-    if (activities.isNotEmpty()) {
-        val info = activities.first()
-        intent.component = ComponentName(info.activityInfo.packageName, info.activityInfo.name)
-        return try {
-            startActivity(intent)
-            onOpened?.invoke()
-            true
-        } catch (e: ActivityNotFoundException) {
-            "无法启动指定的目标软件".show(this)
-            false
-        } catch (e: SecurityException) {
-            "启动指定的目标软件失败".show(this)
-            false
-        }
-    } else {
-        "未找到目标应用的启动入口，包名：$targetApp".show(this)
-        return false
+    return try {
+        startActivity(intent)
+        LogFileManager.writeLog("通过 Intent 启动目标软件成功")
+        true
+    } catch (e: ActivityNotFoundException) {
+        "无法启动指定的目标软件".show(this)
+        false
+    } catch (e: SecurityException) {
+        "启动指定的目标软件失败".show(this)
+        false
     }
 }

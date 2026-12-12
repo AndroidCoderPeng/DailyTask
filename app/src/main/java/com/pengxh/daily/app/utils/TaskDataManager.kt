@@ -78,8 +78,6 @@ class TaskDataManager() {
         )
 
         // Boolean
-        exportData.isDetectGesture =
-            AppConfig.loadBoolean(Constant.GESTURE_DETECTOR_KEY, true)
         exportData.isBackToHome = AppConfig.loadBoolean(Constant.BACK_TO_HOME_KEY, true)
         exportData.isAutoRecycle =
             AppConfig.loadBoolean(Constant.TASK_AUTO_RECYCLE_KEY, true)
@@ -115,7 +113,6 @@ class TaskDataManager() {
 
     private fun saveConfiguration(config: ExportDataModel): List<String> {
         val warnings = mutableListOf<String>()
-        //
         AppConfig.saveInt(
             Constant.WAIT_TIME_KEY,
             config.waitTime.takeIf { it > 0 } ?: Constant.DEFAULT_WAIT_TIME
@@ -139,29 +136,31 @@ class TaskDataManager() {
             ?: Constant.DEFAULT_INDEX
         val resultSource = when {
             !isDingDing && importedResultSource != 1 -> {
-                warnings += "当前目标应用仅支持截屏结果来源，已自动切换为截屏；请在设置页开启截屏服务。"
+                warnings += "当前目标应用仅支持截屏结果来源，已自动切换为 ADB 截屏；请检查设备无线调试设置。"
                 1
             }
 
-            !isDingDing && !ProjectionSession.isStateActive() -> {
-                warnings += "当前目标应用使用截屏结果来源，请在设置页开启截屏服务。"
+            !isDingDing && !AdbExecutor.availableCached() -> {
+                warnings += "当前目标应用使用 ADB 截屏结果来源，ADB 调试不可用时任务将被跳过，请检查无线调试设置。"
                 importedResultSource
             }
 
-            isDingDing && importedResultSource == 0
+            isDingDing
+                    && importedResultSource == 0
                     && !DailyTaskApplication.get().notificationEnable() -> {
                 warnings += "当前结果来源为通知监听，但服务未授权，请在设置页开启通知监听。"
                 importedResultSource
             }
 
-            isDingDing && importedResultSource == 1
-                    && !ProjectionSession.isStateActive() -> {
-                warnings += "当前结果来源为截屏，但服务未启动，请在设置页开启截屏服务。"
+            isDingDing
+                    && importedResultSource == 1
+                    && !AdbExecutor.availableCached() -> {
+                warnings += "当前结果来源为 ADB 截屏，但 ADB 调试不可用，请检查无线调试设置。"
                 importedResultSource
             }
 
             isDingDing && importedResultSource == Constant.DEFAULT_INDEX -> {
-                warnings += "结果来源未配置，请在设置页选择通知监听或截屏服务。"
+                warnings += "结果来源未配置，请在设置页选择通知监听或 ADB 截屏。"
                 importedResultSource
             }
 
@@ -192,7 +191,6 @@ class TaskDataManager() {
         AppConfig.saveString(Constant.CUSTOM_WORKDAYS_KEY, workdays)
 
         //
-        AppConfig.saveBoolean(Constant.GESTURE_DETECTOR_KEY, config.isDetectGesture)
         AppConfig.saveBoolean(Constant.BACK_TO_HOME_KEY, config.isBackToHome)
         AppConfig.saveBoolean(Constant.TASK_AUTO_RECYCLE_KEY, config.isAutoRecycle)
         AppConfig.saveBoolean(Constant.RANDOM_TIME_KEY, config.isRandomTime)

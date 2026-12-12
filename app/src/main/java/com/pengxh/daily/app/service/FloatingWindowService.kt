@@ -72,16 +72,8 @@ class FloatingWindowService : Service(), CoroutineScope by CoroutineScope(Dispat
 
         // 布局完成后，将悬浮窗移动到屏幕右侧垂直居中
         binding.root.post {
-            val displayMetrics = resources.displayMetrics
-            val screenWidth = displayMetrics.widthPixels
-            val screenHeight = displayMetrics.heightPixels
-            val viewWidth = binding.root.width
-            val viewHeight = binding.root.height
-
-            floatViewParams?.let {
-                it.x = screenWidth - viewWidth
-                it.y = (screenHeight - viewHeight) / 2
-                windowManager.updateViewLayout(binding.root, it)
+            if (binding.root.isAttachedToWindow) {
+                centerFloatingWindow()
             }
         }
 
@@ -120,6 +112,27 @@ class FloatingWindowService : Service(), CoroutineScope by CoroutineScope(Dispat
         onDragMove()
 
         startMemoryMonitoring()
+    }
+
+    /**
+     * 将悬浮窗移动到屏幕右侧垂直居中。
+     */
+    private fun centerFloatingWindow() {
+        floatViewParams?.let { params ->
+            try {
+                if (binding.root.isAttachedToWindow) {
+                    val displayMetrics = resources.displayMetrics
+                    params.x = displayMetrics.widthPixels - binding.root.width
+                    params.y = (displayMetrics.heightPixels - binding.root.height) / 2
+                    windowManager.updateViewLayout(binding.root, params)
+                } else {
+                    // View 被系统分离了：重新挂回窗口管理器
+                    windowManager.addView(binding.root, params)
+                }
+            } catch (e: IllegalArgumentException) {
+                Log.w(kTag, "悬浮窗重挂/更新失败: ${e.message}")
+            }
+        }
     }
 
     private fun startMemoryMonitoring() {
@@ -191,7 +204,11 @@ class FloatingWindowService : Service(), CoroutineScope by CoroutineScope(Dispat
                         floatViewParams?.let {
                             it.x = initialX + (event.rawX - initialTouchX).toInt()
                             it.y = initialY + (event.rawY - initialTouchY).toInt()
-                            windowManager.updateViewLayout(binding.root, it)
+                            if (binding.root.isAttachedToWindow) {
+                                runCatching {
+                                    windowManager.updateViewLayout(binding.root, it)
+                                }
+                            }
                         }
                         return true
                     }
