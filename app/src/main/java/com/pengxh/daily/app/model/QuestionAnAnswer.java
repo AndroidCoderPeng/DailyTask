@@ -1,6 +1,6 @@
 package com.pengxh.daily.app.model;
 
-public class QuestionAnAnswerModel {
+public class QuestionAnAnswer {
 
     private String question;
     private String answer;

@@ -15,14 +15,13 @@ import com.pengxh.daily.app.extensions.notificationEnable
  */
 object ResultSourceGuard {
     fun reconcile(): Int {
-        val targetApp = AppConfig.loadInt(Constant.TARGET_APP_KEY, 0)
         val current = AppConfig.loadInt(Constant.RESULT_SOURCE_KEY, Constant.DEFAULT_INDEX)
         val notificationReady = DailyTaskApplication.get().notificationEnable()
         val captureReady = ProjectionSession.isStateActive()
 
         val fixed = when {
             // 非钉钉：结果只能由截屏获取
-            targetApp != 0 -> if (captureReady) 1 else Constant.DEFAULT_INDEX
+            !Constant.isDingDing() -> if (captureReady) 1 else Constant.DEFAULT_INDEX
 
             // 钉钉：优先保留用户的有效选择，失效再降级
             current == 0 && notificationReady -> 0
