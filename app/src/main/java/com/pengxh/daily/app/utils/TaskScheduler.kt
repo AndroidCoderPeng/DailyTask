@@ -538,9 +538,7 @@ object TaskScheduler {
             successCount + failureCount == 0 && skippedCount == 0 -> "无任务可供执行"
             successCount + failureCount == 0 && screenshotAuthInvalid -> "ADB 调试不可用，剩余 $skippedCount 个任务已跳过，请检查设备无线调试设置"
             successCount + failureCount == 0 -> "今日所有任务均已过期，跳过（$skippedCount 个），无需执行"
-
             skippedCount > 0 -> "今日任务处理完毕（成功 $successCount 个，失败 $failureCount 个，跳过 $skippedCount 个）"
-
             else -> "今日任务处理完毕（成功 $successCount 个，失败 $failureCount 个）"
         }
         LogFileManager.writeLog(message)
