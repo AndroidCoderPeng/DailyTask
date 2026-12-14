@@ -403,6 +403,7 @@ object TaskScheduler {
                 Constant.WAIT_TIME_KEY, Constant.DEFAULT_WAIT_TIME
             )
             val killAfterTask = AppConfig.loadBoolean(Constant.KILL_TARGET_APP_KEY, false)
+            val backToHome = AppConfig.loadBoolean(Constant.BACK_TO_HOME_KEY, true)
             var capturedImagePath: String? = null
 
             val clockInSignal = CompletableDeferred<Unit>()
@@ -468,7 +469,9 @@ object TaskScheduler {
                         }
 
                         // c. 回家
-                        _returnToApp.tryEmit(Unit)
+                        if (backToHome) {
+                            _returnToApp.tryEmit(Unit)
+                        }
 
                         // d. 发结果
                         val imagePath = capturedImagePath
@@ -492,7 +495,9 @@ object TaskScheduler {
                         }
 
                         // c. 回家
-                        _returnToApp.tryEmit(Unit)
+                        if (backToHome) {
+                            _returnToApp.tryEmit(Unit)
+                        }
 
                         // d. 发结果（打卡成功通知原文，由 notifyClockIn 携带）
                         clockInNotice?.let {
