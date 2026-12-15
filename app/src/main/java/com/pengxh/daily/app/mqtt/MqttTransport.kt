@@ -119,6 +119,7 @@ object MqttTransport {
 
         override fun connectComplete(reconnect: Boolean, serverURI: String?) {
             LogFileManager.writeLog("连接成功 $serverURI (reconnect=$reconnect)")
+            connecting = false
             connectedUri = serverURI ?: ""
             failureCount = 0
             try {

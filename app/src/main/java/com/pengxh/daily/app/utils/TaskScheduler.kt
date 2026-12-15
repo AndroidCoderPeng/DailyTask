@@ -328,9 +328,6 @@ object TaskScheduler {
             // 任务时间已过，跳过
             if (task.actualTimeMillis <= now) {
                 skippedCount++
-                LogFileManager.writeLog(
-                    "第 ${task.displayIndex} 个任务已过期（计划=${task.plannedTime}，" + "实际=${task.actualTime}），跳过"
-                )
                 _tipsEvent.tryEmit(
                     TipsEvent.TaskSkipped(
                         task.displayIndex, task.plannedTime, "任务时间已过"
