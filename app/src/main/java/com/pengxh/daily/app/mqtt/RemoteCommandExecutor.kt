@@ -30,7 +30,7 @@ object RemoteCommandExecutor {
 
     private const val kTag = "RemoteCommandExecutor"
 
-    data class Outcome(val success: Boolean, val text: String)
+    data class Outcome(val success: Boolean, val text: String, val imagePath: String? = null)
 
     /**
      * 执行指令。需要占用设备的命令（CLOCK_IN / SCREENSHOT）在拿到 AutomationGate 后
@@ -69,18 +69,18 @@ object RemoteCommandExecutor {
                 countdownTargetApp(waitTimeSeconds)
                 var text = "打卡完成$waitHint"
                 if (AppConfig.loadBoolean(Constant.REMOTE_CLOCK_IN_CAPTURE_KEY, true)) {
-                    val imagePath = CaptureImageService.Companion.requestCaptureScreen().await()
-                    when {
-                        imagePath == null -> text = "打卡完成，但截屏请求超时$waitHint"
-                        imagePath.isEmpty() -> text = "打卡完成，但是无法获取截图$waitHint"
-                        else -> sendImageCopy(
-                            "打卡结果通知",
-                            "打卡完成，结果见附件$waitHint",
-                            imagePath
-                        )
+                    val imagePath = CaptureImageService.requestCaptureScreen().await()
+                    text = when {
+                        imagePath == null -> "打卡完成，但截屏请求超时$waitHint"
+                        imagePath.isEmpty() -> "打卡完成，但是无法获取截图$waitHint"
+                        else -> {
+                            sendImageCopy("打卡结果通知", "打卡完成，结果见附件$waitHint", imagePath)
+                            NotificationMonitorService.Companion.emitMonitorEvent(MonitorEvent.ReturnToApp)
+                            return@withDevice Outcome(true, text, imagePath)
+                        }
                     }
                 }
-                NotificationMonitorService.Companion.emitMonitorEvent(MonitorEvent.ReturnToApp)
+                NotificationMonitorService.emitMonitorEvent(MonitorEvent.ReturnToApp)
                 return@withDevice Outcome(true, text)
             }
         } finally {
@@ -92,7 +92,7 @@ object RemoteCommandExecutor {
         if (!ProjectionSession.isStateActive()) {
             return Outcome(false, "截屏服务已断开，截屏失败")
         }
-        val app = DailyTaskApplication.Companion.get()
+        val app = DailyTaskApplication.get()
         val waitStartMillis = System.currentTimeMillis()
         return AutomationGate.withDevice(AutomationGate.Owner.REMOTE) {
             onRunning()
@@ -101,14 +101,14 @@ object RemoteCommandExecutor {
                 return@withDevice Outcome(false, "无法打开目标应用，截屏未执行$waitHint")
             }
             countdownTargetApp(10)
-            val imagePath = CaptureImageService.Companion.requestCaptureScreen().await()
-            NotificationMonitorService.Companion.emitMonitorEvent(MonitorEvent.ReturnToApp)
+            val imagePath = CaptureImageService.requestCaptureScreen().await()
+            NotificationMonitorService.emitMonitorEvent(MonitorEvent.ReturnToApp)
             when {
                 imagePath == null -> Outcome(false, "截屏请求超时$waitHint")
                 imagePath.isEmpty() -> Outcome(false, "截图完成，但是无法获取截图$waitHint")
                 else -> {
                     sendImageCopy("截屏状态通知", "截图完成$waitHint", imagePath)
-                    Outcome(true, "截图完成$waitHint")
+                    Outcome(true, "截图完成$waitHint", imagePath)
                 }
             }
         }

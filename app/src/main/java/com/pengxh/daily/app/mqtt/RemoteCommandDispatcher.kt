@@ -25,6 +25,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.eclipse.paho.client.mqttv3.MqttMessage
+import java.security.SecureRandom
 import kotlin.math.abs
 
 /**
@@ -132,6 +133,14 @@ object RemoteCommandDispatcher : MqttTransport.TransportListener {
         }
     }
 
+    private fun publishUpFrame(frameBytes: ByteArray) {
+        val cip = cipher ?: return
+        val sealed = cip.seal(frameBytes, Direction.UP)
+        if (!MqttTransport.publish("dt/$roomId/up", sealed)) {
+            LogFileManager.writeLog("分片发布失败（未连接或超时）")
+        }
+    }
+
     private fun handleDown(payload: ByteArray) {
         val cip = cipher ?: return
 
@@ -234,11 +243,35 @@ object RemoteCommandDispatcher : MqttTransport.TransportListener {
                 }
                 val finalState = if (outcome.success) "SUCCESS" else "FAILED"
                 DatabaseWrapper.updateRemoteCommandState(
-                    frame.cmdId,
-                    finalState,
-                    System.currentTimeMillis()
+                    frame.cmdId, finalState, System.currentTimeMillis()
                 )
-                reply(frame, finalState, outcome.text)
+                val upload = if (outcome.success) {
+                    outcome.imagePath?.let { MqttImageChunker.chunkFile(it) }
+                } else null
+
+                if (upload != null) {
+                    // 元信息附着在 SUCCESS 回执上，先于分片到达（方案 5.5 第 5 条）
+                    val msgId = ByteArray(MqttFrame.MSG_ID_BYTES).also {
+                        SecureRandom().nextBytes(it)
+                    }
+                    val imageMeta = JsonObject().apply {
+                        addProperty("msgId", msgId.joinToString("") { "%02x".format(it) })
+                        addProperty("width", upload.width)
+                        addProperty("height", upload.height)
+                        addProperty("size", upload.totalBytes)
+                        addProperty("total", upload.chunks.size)
+                    }
+                    reply(frame, finalState, outcome.text, imageMeta)
+
+                    // 紧跟其后按序发布分片数据帧（方案 5.5 第 3 条）
+                    upload.chunks.forEachIndexed { seq, part ->
+                        val chunk = MqttFrame.buildChunk(msgId, seq, upload.chunks.size, part)
+                        publishUpFrame(chunk)
+                    }
+                    LogFileManager.writeLog("截图分片已发布 total=${upload.chunks.size} size=${upload.totalBytes}")
+                } else {
+                    reply(frame, finalState, outcome.text)
+                }
                 publishState(online = true)
                 LogFileManager.writeLog("指令执行结束 $finalState cmd=${frame.cmd} cmdId=${frame.cmdId}")
             } catch (e: Exception) {
@@ -267,7 +300,7 @@ object RemoteCommandDispatcher : MqttTransport.TransportListener {
         LogFileManager.writeLog("首次收到有效通信，配对完成 ctlId=$from")
     }
 
-    private fun reply(frame: CommandFrame, state: String, text: String) {
+    private fun reply(frame: CommandFrame, state: String, text: String, image: JsonObject? = null) {
         val receipt = CommandFrame.receipt(
             from = execId(),
             to = frame.from,
@@ -277,6 +310,7 @@ object RemoteCommandDispatcher : MqttTransport.TransportListener {
             ts = System.currentTimeMillis(),
             n = 0L
         )
+        if (image != null) receipt.add("image", image)
         publishUp(receipt.toString())
     }
 
