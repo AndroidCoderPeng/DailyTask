@@ -45,6 +45,7 @@ object RemoteCommandDispatcher : MqttTransport.TransportListener {
 
     private const val TIME_WINDOW_MILLIS = 5 * 60 * 1000L
     private const val STATE_REFRESH_INTERVAL_MILLIS = 5 * 60 * 1000L
+    private const val MAX_PENDING_EVENTS = 20
 
     private var scope: CoroutineScope? = null
     private var cipher: MqttCipher? = null
@@ -78,6 +79,27 @@ object RemoteCommandDispatcher : MqttTransport.TransportListener {
         publishUp(payload.toString())
         publishState(online = true)
         startStateRefreshLoop()
+        scope?.launch(Dispatchers.IO) {
+            flushPendingEvents()
+        }
+    }
+
+    // 连接恢复后按序补发；单条失败放回队头并终止本轮，等下次重连再试
+    private fun flushPendingEvents() {
+        val cip = cipher ?: return
+        while (true) {
+            val next = synchronized(pendingEvents) {
+                if (pendingEvents.isEmpty()) return
+                pendingEvents.removeFirst()
+            }
+            if (!sendEventNow(cip, next)) {
+                synchronized(pendingEvents) {
+                    pendingEvents.addFirst(next)
+                }
+                return
+            }
+            LogFileManager.writeLog("补发待发事件：${next.event} ${next.title}")
+        }
     }
 
     private fun publishState(online: Boolean) {
@@ -98,10 +120,19 @@ object RemoteCommandDispatcher : MqttTransport.TransportListener {
         publishState(online = false)
     }
 
+    private data class PendingEvent(
+        val event: String,
+        val title: String,
+        val text: String,
+        val imagePath: String?
+    )
+
+    private val pendingEvents = ArrayDeque<PendingEvent>()
+
     /**
      * 发布主动事件（消息渠道选择 MQTT 时使用：定时打卡结果、任务通知、告警）。
-     * 有图片时先发事件控制帧（带 image 元信息），再按序发分片数据帧。
-     * 返回 false = 未配对/未连接，由调用方走失败回调。
+     * 未连接或发布失败时入队，重连后由 flushPendingEvents 按序补发；
+     * 返回 false 仅表示无法受理（未配对/未生成凭据）。
      */
     fun publishEvent(
         event: String,
@@ -110,14 +141,34 @@ object RemoteCommandDispatcher : MqttTransport.TransportListener {
         imagePath: String? = null
     ): Boolean {
         val cip = cipher ?: return false
-        val upload = imagePath?.let {
+        val pending = PendingEvent(event, title, text, imagePath)
+        if (!MqttTransport.isConnected()) {
+            return enqueuePending(pending)
+        }
+        if (!sendEventNow(cip, pending)) {
+            return enqueuePending(pending)
+        }
+        return true
+    }
+
+    private fun enqueuePending(event: PendingEvent): Boolean {
+        synchronized(pendingEvents) {
+            if (pendingEvents.size >= MAX_PENDING_EVENTS) {
+                val dropped = pendingEvents.removeFirst()
+                LogFileManager.writeLog("待发事件队列已满，丢弃最早一条：${dropped.event} ${dropped.title}")
+            }
+            pendingEvents.addLast(event)
+        }
+        LogFileManager.writeLog("事件已入待发队列：${event.event} ${event.title}")
+        return true
+    }
+
+    private fun sendEventNow(cip: MqttCipher, pending: PendingEvent): Boolean {
+        val upload = pending.imagePath?.let {
             MqttImageChunker.chunkFile(it)
         }
 
-        val msgId = ByteArray(MqttFrame.MSG_ID_BYTES).also {
-            SecureRandom().nextBytes(it)
-        }
-
+        val msgId = ByteArray(MqttFrame.MSG_ID_BYTES).also { SecureRandom().nextBytes(it) }
         val imageMeta = upload?.let {
             JsonObject().apply {
                 addProperty("msgId", msgId.joinToString("") { "%02x".format(it) })
@@ -129,13 +180,21 @@ object RemoteCommandDispatcher : MqttTransport.TransportListener {
         }
 
         val sealed = cip.seal(
-            MqttFrame.buildMessage(EventFrame.of(event, title, text, imageMeta)),
+            MqttFrame.buildMessage(
+                EventFrame.of(
+                    pending.event,
+                    pending.title,
+                    pending.text,
+                    imageMeta
+                )
+            ),
             Direction.UP
         )
         if (!MqttTransport.publish("dt/$roomId/up", sealed)) {
             LogFileManager.writeLog("事件发布失败（未连接或超时）")
             return false
         }
+
         upload?.chunks?.forEachIndexed { seq, part ->
             publishUpFrame(MqttFrame.buildChunk(msgId, seq, upload.chunks.size, part))
         }
