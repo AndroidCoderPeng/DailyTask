@@ -193,6 +193,15 @@
                     android:showDividers="middle">
 
                     <com.pengxh.daily.app.widget.SettingItemView
+                        android:id="@+id/mqttServerItem"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:itemDesc="自备 MQTT 中继服务器，稳定有保障"
+                        app:itemIcon="@drawable/ic_setting_mqtt"
+                        app:itemRightType="text"
+                        app:itemTitle="MQTT 服务器" />
+
+                    <com.pengxh.daily.app.widget.SettingItemView
                         android:id="@+id/mqttBindingItem"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"

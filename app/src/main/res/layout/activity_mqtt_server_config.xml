@@ -1,0 +1,233 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/rootView"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/back_ground_color"
+    android:orientation="vertical">
+
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:navigationIcon="@drawable/ic_title_left"
+        app:title="MQTT 服务器"
+        app:titleTextAppearance="@style/TextAppearance.Material3.TitleMedium.Emphasized"
+        app:titleTextColor="@color/text_default_color" />
+
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:paddingHorizontal="@dimen/padding_2x">
+
+            <!-- 服务器地址 -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/margin_half"
+                android:text="服务器地址"
+                android:textAppearance="@style/TextAppearance.Material3.BodySmall.Emphasized"
+                android:textColor="#ABABAB" />
+
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:cardBackgroundColor="@color/white"
+                app:strokeColor="@color/border_color">
+
+                <com.pengxh.daily.app.widget.DeletableEditText
+                    android:id="@+id/hostView"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_margin="@dimen/margin_2x"
+                    android:background="@drawable/bg_edit_text_stroke_8"
+                    android:gravity="center_vertical"
+                    android:hint="如：s1aacd4d.ala.cn-hangzhou.emqxsl.cn"
+                    android:paddingHorizontal="@dimen/dp_12"
+                    android:paddingVertical="10dp"
+                    android:singleLine="true"
+                    android:textAppearance="@style/TextAppearance.Material3.TitleMedium" />
+            </com.google.android.material.card.MaterialCardView>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/margin_half"
+                android:text="EMQX Cloud Serverless 控制台 → 概览 → 连接地址"
+                android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                android:textColor="#ABABAB" />
+
+            <!-- TLS 端口 -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/margin_2x"
+                android:layout_marginBottom="@dimen/margin_half"
+                android:text="TLS 端口"
+                android:textAppearance="@style/TextAppearance.Material3.BodySmall.Emphasized"
+                android:textColor="#ABABAB" />
+
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:cardBackgroundColor="@color/white"
+                app:strokeColor="@color/border_color">
+
+                <com.pengxh.daily.app.widget.DeletableEditText
+                    android:id="@+id/portView"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_margin="@dimen/margin_2x"
+                    android:background="@drawable/bg_edit_text_stroke_8"
+                    android:gravity="center_vertical"
+                    android:hint="默认 8883"
+                    android:inputType="number"
+                    android:paddingHorizontal="@dimen/dp_12"
+                    android:paddingVertical="10dp"
+                    android:singleLine="true"
+                    android:textAppearance="@style/TextAppearance.Material3.TitleMedium" />
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- 认证凭据 -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/margin_2x"
+                android:layout_marginBottom="@dimen/margin_half"
+                android:text="认证凭据"
+                android:textAppearance="@style/TextAppearance.Material3.BodySmall.Emphasized"
+                android:textColor="#ABABAB" />
+
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:cardBackgroundColor="@color/white"
+                app:strokeColor="@color/border_color">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="@dimen/padding_2x">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="用户名"
+                        android:textAppearance="@style/TextAppearance.Material3.BodyMedium.Emphasized"
+                        android:textColor="@color/text_secondary_color" />
+
+                    <com.pengxh.daily.app.widget.DeletableEditText
+                        android:id="@+id/usernameView"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/margin"
+                        android:background="@drawable/bg_edit_text_stroke_8"
+                        android:gravity="center_vertical"
+                        android:paddingHorizontal="@dimen/dp_12"
+                        android:paddingVertical="10dp"
+                        android:singleLine="true"
+                        android:textAppearance="@style/TextAppearance.Material3.TitleMedium" />
+
+                    <com.google.android.material.divider.MaterialDivider
+                        android:layout_width="match_parent"
+                        android:layout_height="1px"
+                        android:layout_marginVertical="@dimen/margin_2x"
+                        android:background="@drawable/divider_line" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="密码"
+                        android:textAppearance="@style/TextAppearance.Material3.BodyMedium.Emphasized"
+                        android:textColor="@color/text_secondary_color" />
+
+                    <com.pengxh.daily.app.widget.DeletableEditText
+                        android:id="@+id/passwordView"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/margin"
+                        android:background="@drawable/bg_edit_text_stroke_8"
+                        android:gravity="center_vertical"
+                        android:inputType="textPassword"
+                        android:paddingHorizontal="@dimen/dp_12"
+                        android:paddingVertical="10dp"
+                        android:singleLine="true"
+                        android:textAppearance="@style/TextAppearance.Material3.TitleMedium" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/margin_half"
+                        android:text="Serverless 需先在控制台「访问控制 → 认证」创建凭据；公共实例可全部留空"
+                        android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                        android:textColor="#ABABAB" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- 状态行 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginVertical="@dimen/margin"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/stateCardView"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    app:cardBackgroundColor="@color/back_ground_color"
+                    app:strokeWidth="0dp">
+
+                    <TextView
+                        android:id="@+id/stateTextView"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginHorizontal="@dimen/margin_2x"
+                        android:layout_marginVertical="@dimen/margin_half"
+                        android:text="未配置"
+                        android:textAppearance="@style/TextAppearance.Material3.BodySmall.Emphasized"
+                        android:textColor="@color/text_secondary_color" />
+                </com.google.android.material.card.MaterialCardView>
+
+                <TextView
+                    android:id="@+id/updateTimeView"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/margin"
+                    android:text="测试连接成功后才保存"
+                    android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                    android:textColor="#ABABAB"
+                    tools:text="配置保存于 2026-12-13 10:00" />
+            </LinearLayout>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/testButton"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/margin_2x"
+                android:text="测试连接"
+                app:cornerRadius="@dimen/radius"
+                app:strokeColor="@color/theme_color" />
+
+            <Button
+                android:id="@+id/resetServerButton"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/margin_2x"
+                android:text="恢复默认公共服务器"
+                app:cornerRadius="@dimen/radius"
+                app:strokeColor="@color/border_color" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>

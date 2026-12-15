@@ -31,8 +31,8 @@ object MqttTransport {
     private const val DEBOUNCE_MILLIS = 3_000L
     private const val CONNECT_TIMEOUT_MILLIS = 10_000L
 
-    // 端点候选，按顺位降级；8883 被拦时切 WSS。
-    private val endpoints = arrayOf(
+    // 默认兜底：用户未配置自有 Broker 时使用
+    private val DEFAULT_ENDPOINTS = arrayOf(
         "ssl://broker.emqx.io:8883",
         "wss://broker.emqx.io:8084/mqtt",
         "wss://mqtt.eclipseprojects.io:443/mqtt"
@@ -168,6 +168,7 @@ object MqttTransport {
     }
 
     private var appContext: Context? = null
+    private var endpoints: Array<String> = DEFAULT_ENDPOINTS
     private var scope: CoroutineScope? = null
     private var roomId = ""
     private var listener: TransportListener? = null
@@ -184,6 +185,7 @@ object MqttTransport {
         listener: TransportListener
     ) {
         this.appContext = context.applicationContext
+        this.endpoints = buildEndpoints()
         this.scope = scope
         this.roomId = roomId
         this.listener = listener
@@ -198,6 +200,17 @@ object MqttTransport {
             return
         }
         connect()
+    }
+
+    /**
+     * 构建 MQTT 连接端点列表
+     */
+    private fun buildEndpoints(): Array<String> {
+        val host = AppConfig.loadString(Constant.MQTT_BROKER_HOST_KEY, "")
+        val port = AppConfig.loadString(Constant.MQTT_BROKER_PORT_KEY, "")
+        if (host.isEmpty() || port.isEmpty()) return DEFAULT_ENDPOINTS
+        val own = arrayOf("ssl://$host:$port")
+        return own + DEFAULT_ENDPOINTS
     }
 
     private fun ensureDeviceId(): String {

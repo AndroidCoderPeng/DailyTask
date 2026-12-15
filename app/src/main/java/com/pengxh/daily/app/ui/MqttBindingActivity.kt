@@ -31,7 +31,6 @@ class MqttBindingActivity : KotlinBaseActivity<ActivityMqttBindingBinding>() {
 
     companion object {
         private const val QR_SIZE = 512
-        private const val BROKER_URI = "ssl://broker.emqx.io:8883"
     }
 
     override fun initViewBinding(): ActivityMqttBindingBinding {
@@ -58,13 +57,24 @@ class MqttBindingActivity : KotlinBaseActivity<ActivityMqttBindingBinding>() {
 
     private fun renderQrCode() {
         val (roomId, psk) = ensurePairing()
+        val host = AppConfig.loadString(Constant.MQTT_BROKER_HOST_KEY, "")
+        val port = AppConfig.loadString(Constant.MQTT_BROKER_PORT_KEY, "").ifEmpty { "8883" }
+        val username = AppConfig.loadString(Constant.MQTT_BROKER_USERNAME_KEY, "")
+        val password = AppConfig.loadString(Constant.MQTT_BROKER_PASSWORD_KEY, "")
+
         val payload = JsonObject().apply {
             addProperty("v", 1)
             addProperty("roomId", roomId)
             addProperty("psk", psk)
             addProperty("execId", AppConfig.loadString(Constant.MQTT_DEVICE_ID_KEY, ""))
             addProperty("role", "executor")
-            addProperty("broker", BROKER_URI)
+            addProperty(
+                "broker", if (host.isEmpty()) "ssl://broker.emqx.io:8883" else "ssl://$host:$port"
+            )
+            if (host.isNotEmpty() && username.isNotEmpty()) {
+                addProperty("username", username)
+                addProperty("password", password)
+            }
         }.toString()
         binding.qrImageView.setImageBitmap(encodeQr(payload))
     }

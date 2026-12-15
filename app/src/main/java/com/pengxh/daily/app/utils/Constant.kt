@@ -37,7 +37,8 @@ object Constant {
     const val RESULT_SOURCE_KEY = "RESULT_SOURCE_KEY"
     const val REMOTE_MASK_MODE_KEY = "REMOTE_MASK_MODE_KEY"
     const val CAPTURE_FAIL_NOTIFY_TIME_KEY = "CAPTURE_FAIL_NOTIFY_TIME_KEY" // 截屏失效告警上次推送时间(Long)
-    const val NOTIFICATION_FAIL_NOTIFY_TIME_KEY = "NOTIFICATION_FAIL_NOTIFY_TIME_KEY" // 通知监听失效告警上次推送时间(Long)
+    const val NOTIFICATION_FAIL_NOTIFY_TIME_KEY =
+        "NOTIFICATION_FAIL_NOTIFY_TIME_KEY" // 通知监听失效告警上次推送时间(Long)
     const val MANUAL_STOP_UNTIL_KEY = "MANUAL_STOP_UNTIL_KEY" // 手动停止截止时间(下一个重置时刻, Long)
 
     // ============================================================
@@ -48,6 +49,9 @@ object Constant {
     // ============================================================
     // MQTT 配置
     // ============================================================
+    const val MQTT_BROKER_HOST_KEY = "MQTT_BROKER_HOST_KEY"   // 用户自有 Broker 地址，空 = 用公共实例
+    const val MQTT_BROKER_PORT_KEY = "MQTT_BROKER_PORT_KEY"   // 用户自有 Broker TLS 端口，如 8883
+    const val MQTT_BROKER_SAVED_AT_KEY = "MQTT_BROKER_SAVED_AT_KEY" // 配置保存时间，状态展示用
     const val MQTT_ROOM_ID_KEY = "MQTT_ROOM_ID_KEY"          // 配对房间 ID，绑定页首次生成，重装前不变
     const val MQTT_DEVICE_ID_KEY = "MQTT_DEVICE_ID_KEY"      // 本机稳定标识，clientId 派生用，首次启动生成
     const val MQTT_BROKER_USERNAME_KEY = "MQTT_BROKER_USERNAME_KEY"
