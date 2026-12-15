@@ -214,7 +214,6 @@
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="@dimen/margin_2x"
                 android:text="测试连接"
                 app:cornerRadius="@dimen/radius"
                 app:strokeColor="@color/theme_color" />

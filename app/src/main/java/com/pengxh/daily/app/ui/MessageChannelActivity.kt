@@ -31,6 +31,9 @@ import java.util.Locale
 
 class MessageChannelActivity : KotlinBaseActivity<ActivityMessageChannelBinding>() {
 
+    // 上一个已配置的选中渠道，用于拒绝未配置渠道时回滚
+    private var previousCheckedId = -1
+
     override fun initViewBinding(): ActivityMessageChannelBinding {
         return ActivityMessageChannelBinding.inflate(layoutInflater)
     }
@@ -68,23 +71,34 @@ class MessageChannelActivity : KotlinBaseActivity<ActivityMessageChannelBinding>
             binding.emailInboxView.setText(inbox)
         }
 
-        // 恢复上次选择的渠道：0-企业微信，1-邮件
+        // 恢复上次选择的渠道：0-企业微信，1-邮件，2-MQTT
         when (AppConfig.loadInt(Constant.MSG_CHANNEL_KEY, Constant.DEFAULT_INDEX)) {
-            0 -> if (AppConfig.loadString(Constant.WX_WEB_HOOK_KEY, "").isNotBlank()) {
+            0 -> if (isWxConfigured()) {
                 binding.channelRadioGroup.check(R.id.wxRadioButton)
             }
 
-            1 -> if (!AppConfig.loadJson(Constant.EMAIL_CONFIG_KEY).isEmpty) {
+            1 -> if (isMailConfigured()) {
                 binding.channelRadioGroup.check(R.id.qqRadioButton)
             }
 
-            2 -> if (AppConfig.loadString(Constant.MQTT_ROOM_ID_KEY, "").isNotEmpty()) {
+            2 -> if (isMqttConfigured()) {
                 binding.channelRadioGroup.check(R.id.mqttRadioButton)
             }
         }
 
         refreshChannelState()
     }
+
+    // 渠道是否已配置：恢复选中、勾选校验、状态展示、发送测试共用同一套判断
+    private fun isWxConfigured(): Boolean =
+        AppConfig.loadString(Constant.WX_WEB_HOOK_KEY, "").isNotBlank()
+
+    private fun isMailConfigured(): Boolean =
+        !AppConfig.loadJson(Constant.EMAIL_CONFIG_KEY).isEmpty
+
+    private fun isMqttConfigured(): Boolean =
+        AppConfig.loadString(Constant.MQTT_ROOM_ID_KEY, "").isNotEmpty() &&
+                AppConfig.loadString(Constant.MQTT_PSK_KEY, "").isNotEmpty()
 
     private fun refreshChannelState() {
         // 统一刷新渠道状态，避免重复代码
@@ -97,7 +111,7 @@ class MessageChannelActivity : KotlinBaseActivity<ActivityMessageChannelBinding>
             }
         }
 
-        val wxSaved = AppConfig.loadString(Constant.WX_WEB_HOOK_KEY, "").isNotBlank()
+        val wxSaved = isWxConfigured()
         binding.stateTextView.text = if (wxSaved) "已配置" else "未配置"
         binding.stateTextView.setTextColor(getColor(if (wxSaved) R.color.success_color else R.color.text_secondary_color))
         binding.stateCardView.setCardBackgroundColor(pillBackgroundColor(wxSaved))
@@ -107,7 +121,7 @@ class MessageChannelActivity : KotlinBaseActivity<ActivityMessageChannelBinding>
             "测试发送成功后才保存"
         }
 
-        val mailSaved = !AppConfig.loadJson(Constant.EMAIL_CONFIG_KEY).isEmpty
+        val mailSaved = isMailConfigured()
         binding.qqStateTextView.text = if (mailSaved) "已配置" else "未配置"
         binding.qqStateTextView.setTextColor(getColor(if (mailSaved) R.color.success_color else R.color.text_secondary_color))
         binding.qqStateCardView.setCardBackgroundColor(pillBackgroundColor(mailSaved))
@@ -117,42 +131,41 @@ class MessageChannelActivity : KotlinBaseActivity<ActivityMessageChannelBinding>
             "测试发送成功后才保存"
         }
 
-        val paired = AppConfig.loadBoolean(Constant.MQTT_PAIRED_KEY, false)
-        binding.mqttStateTextView.text = if (paired) "已配对" else "未配对"
+        // 配置状态与是否可勾选保持同一判断；MQTT_PAIRED_KEY 仅表示已和指令端完成有效通信
+        val mqttConfigured = isMqttConfigured()
+        binding.mqttStateTextView.text = if (mqttConfigured) "已配置" else "未配置"
         binding.mqttStateTextView.setTextColor(
-            getColor(if (paired) R.color.success_color else R.color.text_secondary_color)
+            getColor(if (mqttConfigured) R.color.success_color else R.color.text_secondary_color)
         )
-        binding.mqttStateCardView.setCardBackgroundColor(pillBackgroundColor(paired))
-        binding.mqttUpdateTimeView.text =
-            if (paired) "配对完成，可接收事件" else "在「设备绑定」扫码配对后可用"
+        binding.mqttStateCardView.setCardBackgroundColor(pillBackgroundColor(mqttConfigured))
+        binding.mqttUpdateTimeView.text = when {
+            !mqttConfigured -> "在「设备绑定」生成二维码后可用"
+            AppConfig.loadBoolean(Constant.MQTT_PAIRED_KEY, false) -> "配对完成，可接收事件"
+            else -> "已生成配对二维码，等待指令端扫码"
+        }
     }
 
-    override fun observeRequestState() {
-
-    }
-
-    override fun initEvent() {
-        var previousCheckedId = binding.channelRadioGroup.checkedRadioButtonId
+    // 每次回滚选中时先摘掉监听再重新挂载，避免 group.check() 在回调内二次触发
+    private fun bindChannelListener() {
         binding.channelRadioGroup.setOnCheckedChangeListener { group, checkedId ->
             val configured = when (checkedId) {
-                R.id.wxRadioButton -> {
-                    AppConfig.loadString(Constant.WX_WEB_HOOK_KEY, "").isNotBlank()
-                }
-
-                R.id.qqRadioButton -> {
-                    !AppConfig.loadJson(Constant.EMAIL_CONFIG_KEY).isEmpty
-                }
-
-                R.id.mqttRadioButton -> {
-                    AppConfig.loadBoolean(Constant.MQTT_PAIRED_KEY, false)
-                }
+                R.id.wxRadioButton -> isWxConfigured()
+                R.id.qqRadioButton -> isMailConfigured()
+                R.id.mqttRadioButton -> isMqttConfigured()
 
                 else -> return@setOnCheckedChangeListener
             }
 
             if (!configured) {
+                binding.channelRadioGroup.setOnCheckedChangeListener(null)
                 group.check(previousCheckedId)
-                "请先测试并保存该渠道配置".show(this)
+                bindChannelListener()
+                val tip = if (checkedId == R.id.mqttRadioButton) {
+                    "请先在「设备绑定」生成二维码并配对"
+                } else {
+                    "请先测试并保存该渠道配置"
+                }
+                tip.show(this)
             } else {
                 previousCheckedId = checkedId
                 AppConfig.saveInt(
@@ -165,6 +178,15 @@ class MessageChannelActivity : KotlinBaseActivity<ActivityMessageChannelBinding>
                 )
             }
         }
+    }
+
+    override fun observeRequestState() {
+
+    }
+
+    override fun initEvent() {
+        previousCheckedId = binding.channelRadioGroup.checkedRadioButtonId
+        bindChannelListener()
 
         binding.sendWxButton.setOnClickListener {
             val key = binding.wxKeyView.text.toString().trim()
@@ -241,7 +263,7 @@ class MessageChannelActivity : KotlinBaseActivity<ActivityMessageChannelBinding>
         }
 
         binding.sendMqttButton.setOnClickListener {
-            if (AppConfig.loadString(Constant.MQTT_ROOM_ID_KEY, "").isEmpty()) {
+            if (!isMqttConfigured()) {
                 "请先在「设备绑定」生成二维码并配对".show(this)
                 return@setOnClickListener
             }
