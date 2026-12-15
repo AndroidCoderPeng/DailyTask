@@ -250,6 +250,7 @@ class ForegroundRunningService : Service() {
             Constant.FOREGROUND_RUNNING_SERVICE_NOTIFICATION_ID, notification
         )
 
+        RemoteCommandDispatcher.publishOfflineState()
         MqttTransport.stop(this)
 
         serviceScope.cancel()

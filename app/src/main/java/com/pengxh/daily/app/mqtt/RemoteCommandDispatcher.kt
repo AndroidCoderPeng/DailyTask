@@ -1,8 +1,11 @@
 package com.pengxh.daily.app.mqtt
 
+import android.os.BatteryManager
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.pengxh.daily.app.DailyTaskApplication
 import com.pengxh.daily.app.extensions.hexToBytes
+import com.pengxh.daily.app.extensions.notificationEnable
 import com.pengxh.daily.app.mqtt.codec.MqttCipher
 import com.pengxh.daily.app.mqtt.codec.MqttCounterStore
 import com.pengxh.daily.app.mqtt.codec.MqttFrame
@@ -13,8 +16,13 @@ import com.pengxh.daily.app.sqlite.bean.RemoteCommandBean
 import com.pengxh.daily.app.utils.AppConfig
 import com.pengxh.daily.app.utils.Constant
 import com.pengxh.daily.app.utils.LogFileManager
+import com.pengxh.daily.app.utils.ProjectionSession
+import com.pengxh.daily.app.utils.TaskScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.eclipse.paho.client.mqttv3.MqttMessage
 import kotlin.math.abs
@@ -34,10 +42,12 @@ import kotlin.math.abs
 object RemoteCommandDispatcher : MqttTransport.TransportListener {
 
     private const val TIME_WINDOW_MILLIS = 5 * 60 * 1000L
+    private const val STATE_REFRESH_INTERVAL_MILLIS = 5 * 60 * 1000L
 
     private var scope: CoroutineScope? = null
     private var cipher: MqttCipher? = null
     private var roomId = ""
+    private var stateJob: Job? = null
 
     /**
      * 服务启动时调用。受控端是二维码生成方，未进过绑定页时 psk 为空、cipher 为 null
@@ -64,6 +74,37 @@ object RemoteCommandDispatcher : MqttTransport.TransportListener {
             })
         }
         publishUp(payload.toString())
+        publishState(online = true)
+        startStateRefreshLoop()
+    }
+
+    private fun publishState(online: Boolean) {
+        val cip = cipher ?: return
+        val sealed =
+            cip.seal(MqttFrame.buildMessage(buildStateJson(online).toString()), Direction.UP)
+        if (!MqttTransport.publish("dt/$roomId/state", sealed, retained = true)) {
+            LogFileManager.writeLog("状态快照发布失败（未连接或超时）")
+        }
+    }
+
+    /**
+     * 服务停止前调用：正常断开不会触发 LWT（MQTT 规范），必须先主动发布 offline 快照，
+     * 否则 retained state 残留 online=true，指令端会误判在线。
+     */
+    fun publishOfflineState() {
+        if (cipher == null || !MqttTransport.isConnected()) return
+        publishState(online = false)
+    }
+
+
+    private fun startStateRefreshLoop() {
+        stateJob?.cancel()
+        stateJob = scope?.launch(Dispatchers.IO) {
+            while (isActive) {
+                delay(STATE_REFRESH_INTERVAL_MILLIS)
+                publishState(online = true)
+            }
+        }
     }
 
     override fun onMessageArrived(topic: String, message: MqttMessage) {
@@ -75,7 +116,12 @@ object RemoteCommandDispatcher : MqttTransport.TransportListener {
     }
 
     override fun onConnectionLost() {
+        stateJob?.cancel()
+    }
 
+    override fun offlineWillPayload(): ByteArray? {
+        val cip = cipher ?: return null
+        return cip.seal(MqttFrame.buildMessage(buildStateJson(false).toString()), Direction.UP)
     }
 
     private fun publishUp(json: String) {
@@ -109,26 +155,26 @@ object RemoteCommandDispatcher : MqttTransport.TransportListener {
             return
         }
 
-        // 4. 首次有效通信 → 置位配对状态并记录指令端标识（方案 3.2 第 5 步）
-        markPaired(json.get("from")?.takeIf { it.isJsonPrimitive }?.asString ?: "")
-
         val frame = CommandFrame.parse(json)
         if (frame == null) {
             LogFileManager.writeLog("指令信封字段缺失，已丢弃")
             return
         }
 
-        // 5. 版本校验
+        // 4. 版本校验
         if (frame.v != CommandFrame.CURRENT_VERSION) {
             reply(frame, "UNSUPPORTED", "协议版本不支持")
             return
         }
 
-        // 6. 目标校验：to 不匹配本机即丢弃（方案 5.2）
+        // 5. 目标校验：to 不匹配本机即丢弃（方案 5.2）
         if (frame.to != execId()) {
             LogFileManager.writeLog("to 不匹配本机，丢弃 from=${frame.from} cmd=${frame.cmd}")
             return
         }
+
+        // 6 首次确认归属本机的有效通信 → 置位配对状态并记录指令端标识（方案 3.2 第 5 步）
+        markPaired(frame.from)
 
         // 7. 白名单校验：未知命令回 UNSUPPORTED，绝不执行
         val policy = CommandPolicy.of(frame.cmd)
@@ -178,21 +224,39 @@ object RemoteCommandDispatcher : MqttTransport.TransportListener {
         val c = scope ?: return
         c.launch(Dispatchers.IO) {
             var running = false
-            val outcome = RemoteCommandExecutor.execute(frame) {
-                if (!running) {
-                    running = true
-                    DatabaseWrapper.updateRemoteCommandState(frame.cmdId, "RUNNING", null)
-                    reply(frame, "RUNNING", "指令执行中")
+            try {
+                val outcome = RemoteCommandExecutor.execute(frame) {
+                    if (!running) {
+                        running = true
+                        DatabaseWrapper.updateRemoteCommandState(frame.cmdId, "RUNNING", null)
+                        reply(frame, "RUNNING", "指令执行中")
+                    }
+                }
+                val finalState = if (outcome.success) "SUCCESS" else "FAILED"
+                DatabaseWrapper.updateRemoteCommandState(
+                    frame.cmdId,
+                    finalState,
+                    System.currentTimeMillis()
+                )
+                reply(frame, finalState, outcome.text)
+                publishState(online = true)
+                LogFileManager.writeLog("指令执行结束 $finalState cmd=${frame.cmd} cmdId=${frame.cmdId}")
+            } catch (e: Exception) {
+                LogFileManager.writeLog("指令执行异常 cmdId=${frame.cmdId}，${e::class.simpleName}: ${e.message}")
+                runCatching {
+                    DatabaseWrapper.updateRemoteCommandState(
+                        frame.cmdId,
+                        "FAILED",
+                        System.currentTimeMillis()
+                    )
+                }
+                runCatching {
+                    reply(frame, "FAILED", "指令执行异常")
+                }
+                runCatching {
+                    publishState(online = true)
                 }
             }
-            val finalState = if (outcome.success) "SUCCESS" else "FAILED"
-            DatabaseWrapper.updateRemoteCommandState(
-                frame.cmdId,
-                finalState,
-                System.currentTimeMillis()
-            )
-            reply(frame, finalState, outcome.text)
-            LogFileManager.writeLog("指令执行结束 $finalState cmd=${frame.cmd} cmdId=${frame.cmdId}")
         }
     }
 
@@ -214,5 +278,23 @@ object RemoteCommandDispatcher : MqttTransport.TransportListener {
             n = 0L
         )
         publishUp(receipt.toString())
+    }
+
+    // 方案 7.4：状态快照密文版；在线时每 5 分钟刷新，异常掉线由 LWT 覆盖
+    private fun buildStateJson(online: Boolean): JsonObject {
+        val app = DailyTaskApplication.get()
+        val battery = app.getSystemService(BatteryManager::class.java)
+            ?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
+        return JsonObject().apply {
+            addProperty("online", online)
+            addProperty("execId", execId())
+            addProperty("proto", 1)
+            addProperty("taskRunning", TaskScheduler.isRunning())
+            addProperty("notifListener", app.notificationEnable())
+            addProperty("projection", ProjectionSession.isStateActive())
+            addProperty("battery", battery)
+            addProperty("endpoint", MqttTransport.currentEndpoint())
+            addProperty("ts", System.currentTimeMillis())
+        }
     }
 }

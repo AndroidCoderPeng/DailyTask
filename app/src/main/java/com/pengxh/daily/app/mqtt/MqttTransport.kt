@@ -45,6 +45,7 @@ object MqttTransport {
         fun onConnected()
         fun onMessageArrived(topic: String, message: MqttMessage)
         fun onConnectionLost()
+        fun offlineWillPayload(): ByteArray? = null
     }
 
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
@@ -61,6 +62,11 @@ object MqttTransport {
     private var endpointIndex = 0
     private var client: MqttAsyncClient? = null
     private var failureCount = 0
+
+    @Volatile
+    private var connectedUri = ""
+
+    fun currentEndpoint(): String = connectedUri.ifEmpty { endpoints[endpointIndex] }
 
     private fun requestReconnect() {
         if (!started || connecting) return
@@ -96,6 +102,8 @@ object MqttTransport {
         }
     }
 
+    fun isConnected(): Boolean = client?.isConnected == true
+
     private fun destroyClient() {
         val c = client ?: return
         client = null
@@ -111,6 +119,7 @@ object MqttTransport {
 
         override fun connectComplete(reconnect: Boolean, serverURI: String?) {
             LogFileManager.writeLog("连接成功 $serverURI (reconnect=$reconnect)")
+            connectedUri = serverURI ?: ""
             failureCount = 0
             try {
                 client?.subscribe("dt/$roomId/down", 1)
@@ -144,6 +153,9 @@ object MqttTransport {
         connectionTimeout = 20
         maxInflight = 10                    // 多分片截图不会串行卡住
         isAutomaticReconnect = false
+        listener?.offlineWillPayload()?.let {
+            setWill("dt/$roomId/state", it, 1, true)
+        }
         val user = AppConfig.loadString(Constant.MQTT_BROKER_USERNAME_KEY, "")
         val pass = AppConfig.loadString(Constant.MQTT_BROKER_PASSWORD_KEY, "")
         if (user.isNotEmpty()) {
@@ -227,14 +239,19 @@ object MqttTransport {
     }
 
     /**
-     * 发布密文载荷（QoS 1，不 retained）。未连接或发布超时返回 false，
+     * 发布密文载荷（QoS 1，可选择 retained）。未连接或发布超时返回 false，
      */
-    fun publish(topic: String, payload: ByteArray, qos: Int = 1): Boolean {
+    fun publish(
+        topic: String,
+        payload: ByteArray,
+        qos: Int = 1,
+        retained: Boolean = false
+    ): Boolean {
         val c = client ?: return false
         return try {
             val message = MqttMessage(payload).apply {
                 this.qos = qos
-                isRetained = false
+                isRetained = retained
             }
             c.publish(topic, message).waitForCompletion(CONNECT_TIMEOUT_MILLIS)
             true
