@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.eclipse.paho.client.mqttv3.MqttAsyncClient
 import org.eclipse.paho.client.mqttv3.MqttConnectOptions
+import org.eclipse.paho.client.mqttv3.persist.MemoryPersistence
 import java.util.Date
 
 /**
@@ -145,8 +146,13 @@ class MqttServerConfigActivity : KotlinBaseActivity<ActivityMqttServerConfigBind
     }
 
     private fun testConnection(host: String, port: Int, username: String, pwd: String): Boolean {
-        val client = MqttAsyncClient("ssl://$host:$port", "dt-test-${System.currentTimeMillis()}")
+        var client: MqttAsyncClient? = null
         return try {
+            client = MqttAsyncClient(
+                "ssl://$host:$port",
+                "dt-${System.currentTimeMillis()}",
+                MemoryPersistence()
+            )
             val options = MqttConnectOptions().apply {
                 isCleanSession = true
                 connectionTimeout = 10
@@ -163,7 +169,7 @@ class MqttServerConfigActivity : KotlinBaseActivity<ActivityMqttServerConfigBind
             false
         } finally {
             runCatching {
-                client.close()
+                client?.close()
             }
         }
     }

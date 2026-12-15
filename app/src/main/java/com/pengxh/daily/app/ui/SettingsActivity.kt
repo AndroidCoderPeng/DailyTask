@@ -615,7 +615,8 @@ class SettingsActivity : KotlinBaseActivity<ActivitySettingsBinding>() {
         syncingSwitchState = true
         try {
             val brokerHost = AppConfig.loadString(Constant.MQTT_BROKER_HOST_KEY, "")
-            binding.mqttServerItem.rightTextView.text = brokerHost.ifEmpty { "默认服务器" }
+            binding.mqttServerItem.rightTextView.text =
+                if (brokerHost.isNotEmpty()) "私有服务器" else "默认服务器"
             val paired = AppConfig.loadBoolean(Constant.MQTT_PAIRED_KEY, false)
             binding.mqttBindingItem.rightTextView.text = if (paired) "已配对" else "未配对"
             binding.mqttBindingItem.rightTextView.setTextColor(
