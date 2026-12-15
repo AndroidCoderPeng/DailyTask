@@ -28,7 +28,6 @@ import com.pengxh.daily.app.base.KotlinBaseActivity
 import com.pengxh.daily.app.databinding.ActivitySettingsBinding
 import com.pengxh.daily.app.events.ProjectionEvent
 import com.pengxh.daily.app.extensions.appLabel
-import com.pengxh.daily.app.extensions.convertColor
 import com.pengxh.daily.app.extensions.isApplicationExist
 import com.pengxh.daily.app.extensions.loadLaunchableThirdPartyApps
 import com.pengxh.daily.app.extensions.navigatePageTo
@@ -466,7 +465,7 @@ class SettingsActivity : KotlinBaseActivity<ActivitySettingsBinding>() {
     private fun commitTargetApp(app: TargetAppInfo, dialog: BottomSheetDialog) {
         Constant.saveTargetApp(app.packageName)
         binding.targetAppItem.rightTextView.text = app.label
-        binding.targetAppItem.rightTextView.setTextColor(R.color.theme_color.convertColor(this))
+        binding.targetAppItem.rightTextView.setTextColor(getColor(R.color.theme_color))
         binding.notificationItem.descView.text = if (app.packageName == Constant.DING_DING) {
             "接收小号远程指令，并判定钉钉打卡结果"
         } else {
@@ -602,21 +601,26 @@ class SettingsActivity : KotlinBaseActivity<ActivitySettingsBinding>() {
         val type = AppConfig.loadInt(Constant.MSG_CHANNEL_KEY, Constant.DEFAULT_INDEX)
         if (type in 0..channels.lastIndex) {
             binding.msgChannelItem.rightTextView.text = channels[type]
-            binding.msgChannelItem.rightTextView.setTextColor(R.color.theme_color.convertColor(this))
+            binding.msgChannelItem.rightTextView.setTextColor(getColor(R.color.theme_color))
         } else {
             binding.msgChannelItem.rightTextView.text = "未配置"
-            binding.msgChannelItem.rightTextView.setTextColor(R.color.red.convertColor(this))
+            binding.msgChannelItem.rightTextView.setTextColor(getColor(R.color.red))
         }
 
         // 同步目标应用回显
         binding.targetAppItem.rightTextView.text = appLabel(Constant.getTargetApp())
-        binding.targetAppItem.rightTextView.setTextColor(R.color.theme_color.convertColor(this))
+        binding.targetAppItem.rightTextView.setTextColor(getColor(R.color.theme_color))
 
         syncingSwitchState = true
         try {
             val brokerHost = AppConfig.loadString(Constant.MQTT_BROKER_HOST_KEY, "")
-            binding.mqttServerItem.rightTextView.text =
-                if (brokerHost.isNotEmpty()) "私有服务器" else "默认服务器"
+            if (brokerHost.isNotEmpty()) {
+                binding.mqttServerItem.rightTextView.text = "私有服务器"
+                binding.mqttServerItem.rightTextView.setTextColor(getColor(R.color.theme_color))
+            } else {
+                binding.mqttServerItem.rightTextView.text = "默认服务器"
+                binding.mqttServerItem.rightTextView.setTextColor(getColor(R.color.text_secondary_color))
+            }
             val paired = AppConfig.loadBoolean(Constant.MQTT_PAIRED_KEY, false)
             binding.mqttBindingItem.rightTextView.text = if (paired) "已配对" else "未配对"
             binding.mqttBindingItem.rightTextView.setTextColor(
