@@ -3,6 +3,7 @@ package com.pengxh.daily.app.mqtt
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Handler
 import android.os.Looper
 import com.pengxh.daily.app.utils.AppConfig
@@ -80,6 +81,11 @@ object MqttTransport {
     private fun connect() {
         if (roomId.isEmpty()) return
         if (connecting) return
+        if (client?.isConnected == true) return
+        if (!hasNetwork()) {
+            LogFileManager.writeLog("无可用网络，等待网络恢复后重连")
+            return
+        }
         val c = scope ?: return
         connecting = true
         c.launch(Dispatchers.IO) {
@@ -94,12 +100,20 @@ object MqttTransport {
                 newClient.connect(buildOptions()).waitForCompletion(CONNECT_TIMEOUT_MILLIS)
             } catch (e: Exception) {
                 connecting = false
-                LogFileManager.writeLog("连接失败 $uri，${e::class.simpleName}: ${e.message}")
+                LogFileManager.writeLog("连接失败 $uri，${e.stackTraceToString()}")
                 endpointIndex = (endpointIndex + 1) % endpoints.size
                 failureCount++
                 scheduleBackoffReconnect()
             }
         }
+    }
+
+    private fun hasNetwork(): Boolean {
+        val ctx = appContext ?: return false
+        val cm = ctx.getSystemService(ConnectivityManager::class.java) ?: return false
+        val network = cm.activeNetwork ?: return false
+        val capabilities = cm.getNetworkCapabilities(network) ?: return false
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
     fun isConnected(): Boolean = client?.isConnected == true
@@ -108,7 +122,7 @@ object MqttTransport {
         val c = client ?: return
         client = null
         runCatching {
-            c.disconnect()
+            c.disconnectForcibly(0, 1000)
         }
         runCatching {
             c.close()
@@ -222,8 +236,8 @@ object MqttTransport {
         val host = AppConfig.loadString(Constant.MQTT_BROKER_HOST_KEY, "")
         val port = AppConfig.loadString(Constant.MQTT_BROKER_PORT_KEY, "")
         if (host.isEmpty() || port.isEmpty()) return DEFAULT_ENDPOINTS
-        val own = arrayOf("ssl://$host:$port")
-        return own + DEFAULT_ENDPOINTS
+        // BYO 模式（自带IP）下只连用户自有服务器：回退公共 Broker 会让配对双方连到不同 Broker，消息永远收不到
+        return arrayOf("ssl://$host:$port")
     }
 
     private fun ensureDeviceId(): String {
