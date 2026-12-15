@@ -66,6 +66,19 @@
                             android:layout_weight="1"
                             android:drawableTop="@drawable/ic_channel_email"
                             android:text="QQ 邮箱" />
+
+                        <Space
+                            android:layout_width="@dimen/margin"
+                            android:layout_height="wrap_content" />
+
+                        <com.google.android.material.radiobutton.MaterialRadioButton
+                            android:id="@+id/mqttRadioButton"
+                            style="@style/ChannelRadioButtonStyle"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:drawableTop="@drawable/ic_channel_mqtt"
+                            android:text="MQTT" />
                     </RadioGroup>
 
                     <LinearLayout
@@ -79,7 +92,7 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:gravity="center"
-                            android:text="群机器人 Webhook"
+                            android:text="群聊机器人"
                             android:textAppearance="@style/TextAppearance.Material3.BodySmall"
                             android:textColor="#ABABAB" />
 
@@ -92,7 +105,20 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:gravity="center"
-                            android:text="SMTP 授权码发信"
+                            android:text="SMTP 授权码"
+                            android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                            android:textColor="#ABABAB" />
+
+                        <Space
+                            android:layout_width="@dimen/margin"
+                            android:layout_height="wrap_content" />
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:gravity="center"
+                            android:text="指令端接收"
                             android:textAppearance="@style/TextAppearance.Material3.BodySmall"
                             android:textColor="#ABABAB" />
                     </LinearLayout>
@@ -249,7 +275,6 @@
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="@dimen/margin_2x"
                     app:cardBackgroundColor="@color/white"
                     app:strokeColor="@color/border_color">
 
@@ -420,6 +445,87 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:text="发送测试邮件"
+                            app:cornerRadius="@dimen/radius"
+                            app:strokeColor="@color/theme_color" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+            </LinearLayout>
+
+            <!-- MQTT 指令端 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginVertical="@dimen/margin_2x"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="@dimen/margin_half"
+                    android:text="MQTT 指令端"
+                    android:textAppearance="@style/TextAppearance.Material3.BodySmall.Emphasized"
+                    android:textColor="#ABABAB" />
+
+                <com.google.android.material.card.MaterialCardView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:cardBackgroundColor="@color/white"
+                    app:strokeColor="@color/border_color">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="@dimen/padding_2x">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="在「设备绑定」生成二维码，用指令端 TaskController 扫码配对；在「MQTT 服务器」可配置自有服务器"
+                            android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                            android:textColor="#ABABAB" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginVertical="@dimen/margin"
+                            android:orientation="horizontal">
+
+                            <com.google.android.material.card.MaterialCardView
+                                android:id="@+id/mqttStateCardView"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                app:cardBackgroundColor="@color/back_ground_color"
+                                app:strokeWidth="0dp">
+
+                                <TextView
+                                    android:id="@+id/mqttStateTextView"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginHorizontal="@dimen/margin_2x"
+                                    android:layout_marginVertical="@dimen/margin_half"
+                                    android:text="未配对"
+                                    android:textAppearance="@style/TextAppearance.Material3.BodySmall.Emphasized"
+                                    android:textColor="@color/text_secondary_color" />
+                            </com.google.android.material.card.MaterialCardView>
+
+                            <TextView
+                                android:id="@+id/mqttUpdateTimeView"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginVertical="@dimen/margin_half"
+                                android:layout_marginStart="@dimen/margin"
+                                android:text="在「设备绑定」扫码配对后可用"
+                                android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                                android:textColor="#ABABAB" />
+                        </LinearLayout>
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/sendMqttButton"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="发送测试事件"
                             app:cornerRadius="@dimen/radius"
                             app:strokeColor="@color/theme_color" />
                     </LinearLayout>

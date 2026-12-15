@@ -124,9 +124,12 @@ class TaskDataManager {
             Constant.TIME_RANGE_KEY,
             config.timeRange.coerceAtLeast(0)
         )
-        val messageChannel = config.msgChannel?.takeIf { it in 0..1 }
-        if (messageChannel == null) {
-            warnings += "消息渠道未配置，请在设置页完成配置。"
+        val messageChannel =
+            config.msgChannel?.takeIf { it in Constant.MSG_CHANNEL_WX..Constant.MSG_CHANNEL_MQTT }
+        if (messageChannel == Constant.MSG_CHANNEL_MQTT &&
+            AppConfig.loadString(Constant.MQTT_ROOM_ID_KEY, "").isEmpty()
+        ) {
+            warnings += "消息渠道为 MQTT，请先在本机「设备绑定」完成配对。"
         }
         AppConfig.saveInt(
             Constant.MSG_CHANNEL_KEY, messageChannel ?: Constant.DEFAULT_INDEX

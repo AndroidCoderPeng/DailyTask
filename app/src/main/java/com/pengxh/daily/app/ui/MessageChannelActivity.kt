@@ -8,6 +8,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import com.pengxh.daily.app.R
 import com.pengxh.daily.app.base.KotlinBaseActivity
@@ -15,10 +16,15 @@ import com.pengxh.daily.app.databinding.ActivityMessageChannelBinding
 import com.pengxh.daily.app.extensions.isEmail
 import com.pengxh.daily.app.extensions.show
 import com.pengxh.daily.app.extensions.showCustomDialog
+import com.pengxh.daily.app.mqtt.RemoteCommandDispatcher
+import com.pengxh.daily.app.mqtt.protocol.EventFrame
 import com.pengxh.daily.app.utils.AppConfig
 import com.pengxh.daily.app.utils.Constant
 import com.pengxh.daily.app.utils.MessageDispatcher
 import com.pengxh.daily.app.widget.LoadingDialog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -71,6 +77,10 @@ class MessageChannelActivity : KotlinBaseActivity<ActivityMessageChannelBinding>
             1 -> if (!AppConfig.loadJson(Constant.EMAIL_CONFIG_KEY).isEmpty) {
                 binding.channelRadioGroup.check(R.id.qqRadioButton)
             }
+
+            2 -> if (AppConfig.loadString(Constant.MQTT_ROOM_ID_KEY, "").isNotEmpty()) {
+                binding.channelRadioGroup.check(R.id.mqttRadioButton)
+            }
         }
 
         refreshChannelState()
@@ -106,6 +116,15 @@ class MessageChannelActivity : KotlinBaseActivity<ActivityMessageChannelBinding>
         } else {
             "测试发送成功后才保存"
         }
+
+        val paired = AppConfig.loadBoolean(Constant.MQTT_PAIRED_KEY, false)
+        binding.mqttStateTextView.text = if (paired) "已配对" else "未配对"
+        binding.mqttStateTextView.setTextColor(
+            getColor(if (paired) R.color.success_color else R.color.text_secondary_color)
+        )
+        binding.mqttStateCardView.setCardBackgroundColor(pillBackgroundColor(paired))
+        binding.mqttUpdateTimeView.text =
+            if (paired) "配对完成，可接收事件" else "在「设备绑定」扫码配对后可用"
     }
 
     override fun observeRequestState() {
@@ -124,6 +143,10 @@ class MessageChannelActivity : KotlinBaseActivity<ActivityMessageChannelBinding>
                     !AppConfig.loadJson(Constant.EMAIL_CONFIG_KEY).isEmpty
                 }
 
+                R.id.mqttRadioButton -> {
+                    AppConfig.loadBoolean(Constant.MQTT_PAIRED_KEY, false)
+                }
+
                 else -> return@setOnCheckedChangeListener
             }
 
@@ -133,7 +156,12 @@ class MessageChannelActivity : KotlinBaseActivity<ActivityMessageChannelBinding>
             } else {
                 previousCheckedId = checkedId
                 AppConfig.saveInt(
-                    Constant.MSG_CHANNEL_KEY, if (checkedId == R.id.wxRadioButton) 0 else 1
+                    Constant.MSG_CHANNEL_KEY,
+                    when (checkedId) {
+                        R.id.wxRadioButton -> Constant.MSG_CHANNEL_WX
+                        R.id.qqRadioButton -> Constant.MSG_CHANNEL_EMAIL
+                        else -> Constant.MSG_CHANNEL_MQTT
+                    }
                 )
             }
         }
@@ -209,6 +237,27 @@ class MessageChannelActivity : KotlinBaseActivity<ActivityMessageChannelBinding>
                 view.findViewById<MaterialButton>(R.id.cancelButton).setOnClickListener {
                     dialog.dismiss()
                 }
+            }
+        }
+
+        binding.sendMqttButton.setOnClickListener {
+            if (AppConfig.loadString(Constant.MQTT_ROOM_ID_KEY, "").isEmpty()) {
+                "请先在「设备绑定」生成二维码并配对".show(this)
+                return@setOnClickListener
+            }
+            LoadingDialog.show(this, "事件发送中，请稍后...")
+            lifecycleScope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    RemoteCommandDispatcher.publishEvent(
+                        EventFrame.EVENT_NOTIFY,
+                        "MQTT 测试",
+                        "你好！这是一条来自 DailyTask 的 MQTT 通道测试事件。"
+                    )
+                }
+                if (isFinishing || isDestroyed) return@launch
+                LoadingDialog.dismiss()
+                if (ok) "测试事件已发送，请在指令端查看".show(this@MessageChannelActivity)
+                else "发送失败，请确认 MQTT 已连接".show(this@MessageChannelActivity)
             }
         }
     }

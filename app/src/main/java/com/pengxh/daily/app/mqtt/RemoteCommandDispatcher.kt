@@ -11,6 +11,7 @@ import com.pengxh.daily.app.mqtt.codec.MqttCounterStore
 import com.pengxh.daily.app.mqtt.codec.MqttFrame
 import com.pengxh.daily.app.mqtt.protocol.CommandFrame
 import com.pengxh.daily.app.mqtt.protocol.CommandPolicy
+import com.pengxh.daily.app.mqtt.protocol.EventFrame
 import com.pengxh.daily.app.sqlite.DatabaseWrapper
 import com.pengxh.daily.app.sqlite.bean.RemoteCommandBean
 import com.pengxh.daily.app.utils.AppConfig
@@ -97,6 +98,49 @@ object RemoteCommandDispatcher : MqttTransport.TransportListener {
         publishState(online = false)
     }
 
+    /**
+     * 发布主动事件（消息渠道选择 MQTT 时使用：定时打卡结果、任务通知、告警）。
+     * 有图片时先发事件控制帧（带 image 元信息），再按序发分片数据帧。
+     * 返回 false = 未配对/未连接，由调用方走失败回调。
+     */
+    fun publishEvent(
+        event: String,
+        title: String,
+        text: String,
+        imagePath: String? = null
+    ): Boolean {
+        val cip = cipher ?: return false
+        val upload = imagePath?.let {
+            MqttImageChunker.chunkFile(it)
+        }
+
+        val msgId = ByteArray(MqttFrame.MSG_ID_BYTES).also {
+            SecureRandom().nextBytes(it)
+        }
+
+        val imageMeta = upload?.let {
+            JsonObject().apply {
+                addProperty("msgId", msgId.joinToString("") { "%02x".format(it) })
+                addProperty("width", it.width)
+                addProperty("height", it.height)
+                addProperty("size", it.totalBytes)
+                addProperty("total", it.chunks.size)
+            }
+        }
+
+        val sealed = cip.seal(
+            MqttFrame.buildMessage(EventFrame.of(event, title, text, imageMeta)),
+            Direction.UP
+        )
+        if (!MqttTransport.publish("dt/$roomId/up", sealed)) {
+            LogFileManager.writeLog("事件发布失败（未连接或超时）")
+            return false
+        }
+        upload?.chunks?.forEachIndexed { seq, part ->
+            publishUpFrame(MqttFrame.buildChunk(msgId, seq, upload.chunks.size, part))
+        }
+        return true
+    }
 
     private fun startStateRefreshLoop() {
         stateJob?.cancel()

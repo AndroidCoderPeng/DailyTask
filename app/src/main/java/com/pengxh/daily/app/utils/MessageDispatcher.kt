@@ -5,6 +5,8 @@ import android.os.BatteryManager
 import android.util.Log
 import com.pengxh.daily.app.BuildConfig
 import com.pengxh.daily.app.extensions.getResponseHeader
+import com.pengxh.daily.app.mqtt.RemoteCommandDispatcher
+import com.pengxh.daily.app.mqtt.protocol.EventFrame
 import com.pengxh.daily.app.retrofit.RetrofitServiceManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -117,6 +119,18 @@ object MessageDispatcher {
             return
         }
 
+        if (channel == Constant.MSG_CHANNEL_MQTT) {
+            val finalTitle =
+                title.ifBlank { AppConfig.loadString(Constant.MESSAGE_TITLE_KEY, "打卡结果通知") }
+            val ok = RemoteCommandDispatcher.publishEvent(
+                EventFrame.EVENT_NOTIFY,
+                finalTitle,
+                content.ifBlank { "未监听到打卡成功的通知，请手动登录检查" }
+            )
+            if (ok) onSuccess?.invoke() else onFailure?.invoke("MQTT 未连接，消息未发出")
+            return
+        }
+
         val messageTitle = AppConfig.loadString(Constant.MESSAGE_TITLE_KEY, "打卡结果通知")
         val finalTitle = title.ifBlank { messageTitle }
 
@@ -169,6 +183,17 @@ object MessageDispatcher {
         val channel = AppConfig.loadInt(Constant.MSG_CHANNEL_KEY, Constant.DEFAULT_INDEX)
         if (channel == Constant.DEFAULT_INDEX) {
             onFailure?.invoke("消息渠道未配置")
+            return
+        }
+
+        if (channel == Constant.MSG_CHANNEL_MQTT) {
+            val finalTitle = title.ifBlank {
+                AppConfig.loadString(Constant.MESSAGE_TITLE_KEY, "打卡结果通知")
+            }
+            val ok = RemoteCommandDispatcher.publishEvent(
+                EventFrame.EVENT_NOTIFY, finalTitle, content, imagePath = filePath
+            )
+            if (ok) onSuccess?.invoke() else onFailure?.invoke("MQTT 未连接，图片未发出")
             return
         }
 

@@ -64,7 +64,7 @@ class SettingsActivity : KotlinBaseActivity<ActivitySettingsBinding>() {
     private val kTag = "SettingsActivity"
     private val context = this@SettingsActivity
     private var syncingResultSourceState = false
-    private val channels = listOf("企业微信", "QQ邮箱")
+    private val channels = listOf("企业微信", "QQ邮箱", "MQTT")
     private val permissionContract by lazy { ActivityResultContracts.StartActivityForResult() }
     private val notificationContract by lazy { ActivityResultContracts.StartActivityForResult() }
     private val projectionContract by lazy { ActivityResultContracts.StartActivityForResult() }

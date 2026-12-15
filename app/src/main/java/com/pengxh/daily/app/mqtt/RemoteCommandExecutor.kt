@@ -176,8 +176,9 @@ object RemoteCommandExecutor {
             append(
                 "消息渠道：${
                     when (type) {
-                        0 -> "企业微信"
-                        1 -> "QQ邮箱"
+                        Constant.MSG_CHANNEL_WX -> "企业微信"
+                        Constant.MSG_CHANNEL_EMAIL -> "QQ邮箱"
+                        Constant.MSG_CHANNEL_MQTT -> "MQTT"
                         else -> "未配置"
                     }
                 }"
@@ -201,9 +202,11 @@ object RemoteCommandExecutor {
         }
     }
 
-    // 截图副本仍走原有消息渠道（方案 11：企业微信/邮箱保留为副本通道）
-    // TODO 如果能走 mqtt 通道就更好了，避免企业微信/邮箱被滥用
     private fun sendImageCopy(title: String, message: String, imagePath: String) {
+        // 消息渠道选 MQTT 时，回执已带图分片回传，无需再发副本
+        if (AppConfig.loadInt(Constant.MSG_CHANNEL_KEY, Constant.DEFAULT_INDEX) ==
+            Constant.MSG_CHANNEL_MQTT
+        ) return
         MessageDispatcher.sendAttachmentMessage(
             title,
             message,
