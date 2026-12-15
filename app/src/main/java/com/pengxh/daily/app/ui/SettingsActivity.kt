@@ -410,6 +410,9 @@ class SettingsActivity : KotlinBaseActivity<ActivitySettingsBinding>() {
                     dialog.behavior.skipCollapsed = true
                     dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
                     val recyclerView = view.findViewById<RecyclerView>(R.id.recyclerView)
+                    val lp = recyclerView.layoutParams
+                    lp.height = resources.displayMetrics.heightPixels / 2
+                    recyclerView.layoutParams = lp
                     val adapter = TargetAppAdapter(apps)
                     recyclerView.adapter = adapter
 
