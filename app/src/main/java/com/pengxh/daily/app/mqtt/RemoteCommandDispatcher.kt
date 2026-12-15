@@ -151,6 +151,17 @@ object RemoteCommandDispatcher : MqttTransport.TransportListener {
             return
         }
 
+        // 9.5 CLOCK_IN 额外护栏：同一设备 60 秒内只接受一次（方案 5.7）
+        if (frame.cmd == CommandPolicy.CLOCK_IN.cmd) {
+            val last = AppConfig.loadLong(Constant.MQTT_LAST_CLOCK_IN_AT_KEY, 0L)
+            if (now - last < 60_000L) {
+                LogFileManager.writeLog("CLOCK_IN 60 秒护栏触发，已拒绝 cmdId=${frame.cmdId}")
+                reply(frame, "FAILED", "打卡指令过于频繁，请稍后再试")
+                return
+            }
+            AppConfig.saveLong(Constant.MQTT_LAST_CLOCK_IN_AT_KEY, now)
+        }
+
         // 10. 落库 ACKED 并回执；业务执行在 4d 接入
         val bean = RemoteCommandBean().apply {
             cmdId = frame.cmdId
@@ -162,7 +173,27 @@ object RemoteCommandDispatcher : MqttTransport.TransportListener {
         }
         DatabaseWrapper.insertRemoteCommand(bean)
         reply(frame, "ACKED", "指令已接收")
-        // TODO(4d): AutomationGate.withDevice(Owner.REMOTE) 排队 → 回 RUNNING → 执行 → 终态
+
+        // 11. 业务执行：RUNNING → 终态，落库状态与回执闭环（方案 8.2）
+        val c = scope ?: return
+        c.launch(Dispatchers.IO) {
+            var running = false
+            val outcome = RemoteCommandExecutor.execute(frame) {
+                if (!running) {
+                    running = true
+                    DatabaseWrapper.updateRemoteCommandState(frame.cmdId, "RUNNING", null)
+                    reply(frame, "RUNNING", "指令执行中")
+                }
+            }
+            val finalState = if (outcome.success) "SUCCESS" else "FAILED"
+            DatabaseWrapper.updateRemoteCommandState(
+                frame.cmdId,
+                finalState,
+                System.currentTimeMillis()
+            )
+            reply(frame, finalState, outcome.text)
+            LogFileManager.writeLog("指令执行结束 $finalState cmd=${frame.cmd} cmdId=${frame.cmdId}")
+        }
     }
 
     private fun markPaired(from: String) {

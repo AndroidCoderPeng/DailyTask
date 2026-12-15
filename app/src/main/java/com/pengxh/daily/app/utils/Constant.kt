@@ -60,6 +60,7 @@ object Constant {
     const val MQTT_PAIRED_KEY = "MQTT_PAIRED_KEY" // 是否已与指令端完成配对
     const val MQTT_PSK_KEY = "MQTT_PSK_KEY" // 通道密钥，绑定页首次生成
     const val MQTT_CTL_ID_KEY = "MQTT_CTL_ID_KEY" // 指令端标识，首次收到有效指令时记录（方案 3.2 第 5 步）
+    const val MQTT_LAST_CLOCK_IN_AT_KEY = "MQTT_LAST_CLOCK_IN_AT_KEY" // 上次受理 CLOCK_IN 的时刻，60 秒护栏用
 
     // ============================================================
     // 消息指令
