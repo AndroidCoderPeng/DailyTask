@@ -1,5 +1,6 @@
 package com.pengxh.daily.app.mqtt
 
+import android.content.Context
 import android.os.BatteryManager
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
@@ -63,6 +64,19 @@ object RemoteCommandDispatcher : MqttTransport.TransportListener {
         } else {
             null
         }
+    }
+
+    /**
+     * 配对凭据轮换后立即生效：重建 cipher 并用新凭据重连，无需重启进程。
+     * scope 为 null 表示前台服务未运行，此时无连接可切，等服务 onCreate 读最新凭据即可。
+     */
+    fun rebind(context: Context) {
+        val s = scope ?: return
+        val newRoomId = AppConfig.loadString(Constant.MQTT_ROOM_ID_KEY, "")
+        val newPsk = AppConfig.loadString(Constant.MQTT_PSK_KEY, "")
+        attach(s, newRoomId, newPsk)
+        MqttTransport.stop(context)
+        MqttTransport.start(context, s, newRoomId, this)
     }
 
     private fun execId(): String = AppConfig.loadString(Constant.MQTT_DEVICE_ID_KEY, "")
@@ -212,6 +226,7 @@ object RemoteCommandDispatcher : MqttTransport.TransportListener {
     }
 
     override fun onMessageArrived(topic: String, message: MqttMessage) {
+        LogFileManager.writeLog("收到消息 topic=$topic 期望=dt/$roomId/down cipher=${cipher != null}")
         val c = scope ?: return
         if (cipher == null || topic != "dt/$roomId/down") return
         c.launch(Dispatchers.IO) {

@@ -3,6 +3,7 @@ package com.pengxh.daily.app.mqtt.codec
 import com.pengxh.daily.app.mqtt.CounterStore
 import com.pengxh.daily.app.mqtt.Direction
 import com.pengxh.daily.app.mqtt.ReplayWindow
+import com.pengxh.daily.app.utils.LogFileManager
 import java.nio.ByteBuffer
 import javax.crypto.Cipher
 import javax.crypto.Mac
@@ -66,9 +67,13 @@ class MqttCipher(
             cipher.updateAAD(envelope.copyOfRange(0, HEADER_BYTES))
             cipher.doFinal(envelope, HEADER_BYTES, envelope.size - HEADER_BYTES)
         } catch (_: Exception) {
-            return null // 认证标签不匹配或格式非法
+            LogFileManager.writeLog("open DOWN 认证失败 n=$n")
+            return null
         }
-        if (!replayWindows.getValue(direction).accept(n)) return null
+        if (!replayWindows.getValue(direction).accept(n)) {
+            LogFileManager.writeLog("open DOWN 重放拒绝 n=$n")
+            return null
+        }
         return FrameDecoder.decode(plain)
     }
 

@@ -17,6 +17,7 @@ import com.pengxh.daily.app.R
 import com.pengxh.daily.app.base.KotlinBaseActivity
 import com.pengxh.daily.app.databinding.ActivityMqttBindingBinding
 import com.pengxh.daily.app.extensions.showCustomDialog
+import com.pengxh.daily.app.mqtt.RemoteCommandDispatcher
 import com.pengxh.daily.app.utils.AppConfig
 import com.pengxh.daily.app.utils.Constant
 import com.pengxh.daily.app.utils.LogFileManager
@@ -140,5 +141,6 @@ class MqttBindingActivity : KotlinBaseActivity<ActivityMqttBindingBinding>() {
         AppConfig.saveBoolean(Constant.MQTT_PAIRED_KEY, false)   // 通道凭据已轮换，旧配对作废
         LogFileManager.writeLog("重置配对凭据 roomId=$roomId")
         renderQrCode()
+        RemoteCommandDispatcher.rebind(this)
     }
 }
