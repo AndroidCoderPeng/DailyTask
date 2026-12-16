@@ -1,8 +1,10 @@
 package com.pengxh.daily.app.mqtt
 
+import android.os.BatteryManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
+import com.pengxh.daily.app.BuildConfig
 import com.pengxh.daily.app.DailyTaskApplication
 import com.pengxh.daily.app.events.MonitorEvent
 import com.pengxh.daily.app.extensions.notificationEnable
@@ -54,7 +56,7 @@ object RemoteCommandExecutor {
 
     // ===================== 需要占用设备的命令 =====================
     private suspend fun clockIn(onRunning: () -> Unit): Outcome {
-        val app = DailyTaskApplication.Companion.get()
+        val app = DailyTaskApplication.get()
         val waitTimeSeconds = AppConfig.loadInt(Constant.WAIT_TIME_KEY, Constant.DEFAULT_WAIT_TIME)
         val waitStartMillis = System.currentTimeMillis()
         // 记录远程打卡时刻，供定时任务区分"被指令代打卡"与"真的超时"
@@ -75,7 +77,7 @@ object RemoteCommandExecutor {
                         imagePath.isEmpty() -> "打卡完成，但是无法获取截图$waitHint"
                         else -> {
                             sendImageCopy("打卡结果通知", "打卡完成，结果见附件$waitHint", imagePath)
-                            NotificationMonitorService.Companion.emitMonitorEvent(MonitorEvent.ReturnToApp)
+                            NotificationMonitorService.emitMonitorEvent(MonitorEvent.ReturnToApp)
                             return@withDevice Outcome(true, text, imagePath)
                         }
                     }
@@ -140,7 +142,7 @@ object RemoteCommandExecutor {
     }
 
     private fun screenMask(show: Boolean): Outcome {
-        NotificationMonitorService.Companion.emitMonitorEvent(
+        NotificationMonitorService.emitMonitorEvent(
             if (show) MonitorEvent.ShowMaskCommand else MonitorEvent.HideMaskCommand
         )
         return Outcome(true, if (show) "已执行息屏" else "已执行亮屏")
@@ -166,13 +168,18 @@ object RemoteCommandExecutor {
     }
 
     private fun status(): Outcome {
-        val app = DailyTaskApplication.Companion.get()
+        val app = DailyTaskApplication.get()
         val type = AppConfig.loadInt(Constant.MSG_CHANNEL_KEY, Constant.DEFAULT_INDEX)
+        val batteryManager = app.getSystemService(BatteryManager::class.java)
+        val batteryLevel = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        val versionInfo = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
         val content = buildString {
             appendLine("任务状态：${if (TaskScheduler.isRunning()) "运行中" else "已停止"}")
             appendLine("悬浮权限：${if (Settings.canDrawOverlays(app)) "已获取" else "被拒绝"}")
             appendLine("通知监听：${if (app.notificationEnable()) "正常" else "断开"}")
             appendLine("截图服务：${if (ProjectionSession.isStateActive()) "正常" else "断开"}")
+            appendLine("电池电量：$batteryLevel%")
+            appendLine("应用版本：$versionInfo")
             append(
                 "消息渠道：${
                     when (type) {
