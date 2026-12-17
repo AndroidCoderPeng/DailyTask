@@ -69,21 +69,34 @@ object RemoteCommandExecutor {
                     return@withDevice Outcome(false, "无法打开目标应用，远程打卡未执行$waitHint")
                 }
                 countdownTargetApp(waitTimeSeconds)
-                var text = "打卡完成$waitHint"
-                if (AppConfig.loadBoolean(Constant.REMOTE_CLOCK_IN_CAPTURE_KEY, true)) {
-                    val imagePath = CaptureImageService.requestCaptureScreen().await()
-                    text = when {
-                        imagePath == null -> "打卡完成，但截屏请求超时$waitHint"
-                        imagePath.isEmpty() -> "打卡完成，但是无法获取截图$waitHint"
-                        else -> {
-                            sendImageCopy("打卡结果通知", "打卡完成，结果见附件$waitHint", imagePath)
-                            NotificationMonitorService.emitMonitorEvent(MonitorEvent.ReturnToApp)
-                            return@withDevice Outcome(true, text, imagePath)
+                val outcome =
+                    if (AppConfig.loadBoolean(Constant.REMOTE_CLOCK_IN_CAPTURE_KEY, true)) {
+                        val imagePath = CaptureImageService.requestCaptureScreen().await()
+                        when {
+                            imagePath == null -> Outcome(
+                                false,
+                                "截屏请求超时，打卡结果未知，请勿盲目重复打卡$waitHint"
+                            )
+
+                            imagePath.isEmpty() -> Outcome(
+                                false,
+                                "截屏失败，打卡结果未知，请勿盲目重复打卡$waitHint"
+                            )
+
+                            else -> {
+                                sendImageCopy(
+                                    "打卡结果通知",
+                                    "打卡完成，结果见附件$waitHint",
+                                    imagePath
+                                )
+                                Outcome(true, "打卡完成$waitHint", imagePath)
+                            }
                         }
+                    } else {
+                        Outcome(true, "打卡完成$waitHint")
                     }
-                }
                 NotificationMonitorService.emitMonitorEvent(MonitorEvent.ReturnToApp)
-                return@withDevice Outcome(true, text)
+                return@withDevice outcome
             }
         } finally {
             AutomationGate.markRemoteClockInFinished()
