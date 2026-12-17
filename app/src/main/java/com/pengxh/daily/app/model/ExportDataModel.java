@@ -33,6 +33,7 @@ public class ExportDataModel {
     private boolean remoteClockInCapture = true; // 远程打卡指令返回截图
 
     private Triple<String, String, String> emailConfig; // 邮箱配置<发件箱、授权码、收件箱>
+    private MqttBrokerConfig mqttConfig; // MQTT 服务器配置，不包含设备配对信息
     private List<DailyTaskBean> tasks; // 任务列表
 
     public int getWaitTime() {
@@ -178,6 +179,14 @@ public class ExportDataModel {
 
     public void setEmailConfig(Triple<String, String, String> emailConfig) {
         this.emailConfig = emailConfig;
+    }
+
+    public MqttBrokerConfig getMqttConfig() {
+        return mqttConfig;
+    }
+
+    public void setMqttConfig(MqttBrokerConfig mqttConfig) {
+        this.mqttConfig = mqttConfig;
     }
 
     public List<DailyTaskBean> getTasks() {

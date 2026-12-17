@@ -33,7 +33,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginBottom="@dimen/margin_2x"
-            android:text="选择分享渠道，配置将打包为JSON"
+            android:text="配置将打包为 JSON，可能包含邮箱授权码和 MQTT 密码，请妥善保管并谨慎分享"
             android:textAppearance="@style/TextAppearance.Material3.TitleSmall"
             android:textColor="@color/text_secondary_color" />
 

@@ -8,6 +8,7 @@ import com.pengxh.daily.app.DailyTaskApplication
 import com.pengxh.daily.app.extensions.notificationEnable
 import com.pengxh.daily.app.extensions.toJson
 import com.pengxh.daily.app.model.ExportDataModel
+import com.pengxh.daily.app.model.MqttBrokerConfig
 import com.pengxh.daily.app.sqlite.DatabaseWrapper
 import com.pengxh.daily.app.sqlite.bean.DailyTaskBean
 import kotlinx.coroutines.Dispatchers
@@ -62,7 +63,7 @@ class TaskDataManager {
             AppConfig.loadInt(Constant.TIME_RANGE_KEY, Constant.DEFAULT_TIME_RANGE)
         exportData.msgChannel = AppConfig.loadInt(
             Constant.MSG_CHANNEL_KEY, Constant.DEFAULT_INDEX
-        ).takeIf { it in 0..1 }
+        ).takeIf { it in Constant.MSG_CHANNEL_WX..Constant.MSG_CHANNEL_MQTT }
         exportData.targetAppPkg = Constant.getTargetApp()
         exportData.resultSource = AppConfig.loadInt(
             Constant.RESULT_SOURCE_KEY, Constant.DEFAULT_INDEX
@@ -100,6 +101,8 @@ class TaskDataManager {
             exportData.emailConfig = Triple(outbox, authCode, inbox)
         }
 
+        exportData.mqttConfig = loadMqttConfig()
+
         // TaskBeans
         val taskBeans = withContext(Dispatchers.IO) {
             DatabaseWrapper.loadAllTask()
@@ -127,7 +130,9 @@ class TaskDataManager {
         val messageChannel =
             config.msgChannel?.takeIf { it in Constant.MSG_CHANNEL_WX..Constant.MSG_CHANNEL_MQTT }
         if (messageChannel == Constant.MSG_CHANNEL_MQTT &&
-            AppConfig.loadString(Constant.MQTT_ROOM_ID_KEY, "").isEmpty()
+            (AppConfig.loadString(Constant.MQTT_ROOM_ID_KEY, "").isEmpty() ||
+                    AppConfig.loadString(Constant.MQTT_PSK_KEY, "").isEmpty() ||
+                    !AppConfig.loadBoolean(Constant.MQTT_PAIRED_KEY, false))
         ) {
             warnings += "消息渠道为 MQTT，请先在本机「设备绑定」完成配对。"
         }
@@ -182,6 +187,28 @@ class TaskDataManager {
             config.msgTitle?.takeIf { it.isNotBlank() } ?: "打卡结果通知"
         )
         AppConfig.saveString(Constant.WX_WEB_HOOK_KEY, config.wxKey ?: "")
+        val mqttConfig = config.mqttConfig
+        if (mqttConfig != null) {
+            val host = mqttConfig.host
+            val port = mqttConfig.port
+            val username = mqttConfig.username
+            val password = mqttConfig.password
+            if (host == null || port == null || username == null || password == null ||
+                !mqttConfig.isValid()
+            ) {
+                warnings += "MQTT 服务器配置不完整或端口无效，已保留本机原配置。"
+            } else if (mqttConfig != loadMqttConfig()) {
+                AppConfig.saveString(Constant.MQTT_BROKER_HOST_KEY, host)
+                AppConfig.saveString(Constant.MQTT_BROKER_PORT_KEY, port)
+                AppConfig.saveString(Constant.MQTT_BROKER_USERNAME_KEY, username)
+                AppConfig.saveString(Constant.MQTT_BROKER_PASSWORD_KEY, password)
+                AppConfig.saveLong(
+                    Constant.MQTT_BROKER_SAVED_AT_KEY,
+                    if (host.isEmpty()) 0L else System.currentTimeMillis()
+                )
+                warnings += "MQTT 服务器配置已导入，未验证连接；请在设置页测试连接并重启应用，必要时让指令端重新扫码。"
+            }
+        }
         val workdays = config.customWorkdays
             ?.takeIf { it.isNotBlank() }
             ?.let {
@@ -228,6 +255,13 @@ class TaskDataManager {
     private fun isValidTaskTime(time: String?): Boolean {
         return !time.isNullOrBlank() && taskTimePattern.matches(time)
     }
+
+    private fun loadMqttConfig() = MqttBrokerConfig(
+        AppConfig.loadString(Constant.MQTT_BROKER_HOST_KEY, ""),
+        AppConfig.loadString(Constant.MQTT_BROKER_PORT_KEY, ""),
+        AppConfig.loadString(Constant.MQTT_BROKER_USERNAME_KEY, ""),
+        AppConfig.loadString(Constant.MQTT_BROKER_PASSWORD_KEY, "")
+    )
 
     sealed class ImportResult {
         data class Success(val count: Int, val warnings: List<String> = emptyList()) :
