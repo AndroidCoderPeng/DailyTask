@@ -229,7 +229,6 @@ object RemoteCommandDispatcher : MqttTransport.TransportListener {
     }
 
     override fun onMessageArrived(topic: String, message: MqttMessage) {
-        LogFileManager.writeLog("收到消息 topic=$topic 期望=dt/$roomId/down cipher=${cipher != null}")
         val c = scope ?: return
         if (cipher == null || topic != "dt/$roomId/down") return
         c.launch(Dispatchers.IO) {
