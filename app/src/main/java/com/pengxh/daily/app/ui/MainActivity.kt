@@ -42,6 +42,7 @@ import com.pengxh.daily.app.utils.ChinaHolidayManager
 import com.pengxh.daily.app.utils.Constant
 import com.pengxh.daily.app.utils.CustomWorkdayManager
 import com.pengxh.daily.app.utils.DailyTask
+import com.pengxh.daily.app.utils.FloatingWindowController
 import com.pengxh.daily.app.utils.GestureController
 import com.pengxh.daily.app.utils.Key
 import com.pengxh.daily.app.utils.LogFileManager
@@ -632,9 +633,15 @@ class MainActivity : KotlinBaseActivity<ActivityMainBinding>() {
             maskViewController.hideSystemBars()
             if (!maskViewController.isMaskVisible()) {
                 maskViewController.showMaskView()
+            } else {
+                FloatingWindowController.hide()
             }
-        } else if (maskViewController.isMaskVisible()) {
-            maskViewController.hideMaskView()
+        } else {
+            if (maskViewController.isMaskVisible()) {
+                maskViewController.hideMaskView()
+            } else {
+                FloatingWindowController.show()
+            }
         }
     }
 
