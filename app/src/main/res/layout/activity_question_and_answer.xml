@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/rootView"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -17,21 +16,11 @@
         app:titleTextAppearance="@style/TextAppearance.Material3.TitleMedium.Emphasized"
         app:titleTextColor="@color/text_default_color" />
 
-    <com.google.android.material.card.MaterialCardView
+    <WebView
+        android:id="@+id/webView"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginHorizontal="@dimen/margin_2x"
-        android:layout_weight="1"
-        app:cardBackgroundColor="@color/white"
-        app:strokeColor="@color/border_color">
-
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/recyclerView"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-            tools:listitem="@layout/item_q_a_rv_l" />
-    </com.google.android.material.card.MaterialCardView>
+        android:layout_weight="1" />
 
     <TextView
         android:id="@+id/marqueeView"

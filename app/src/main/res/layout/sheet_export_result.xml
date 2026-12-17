@@ -33,8 +33,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginBottom="@dimen/margin_2x"
+            android:gravity="center"
             android:text="配置将打包为 JSON，可能包含邮箱授权码和 MQTT 密码，请妥善保管并谨慎分享"
-            android:textAppearance="@style/TextAppearance.Material3.TitleSmall"
+            android:textAppearance="@style/TextAppearance.Material3.BodySmall"
             android:textColor="@color/text_secondary_color" />
 
         <com.pengxh.daily.app.widget.SettingItemView

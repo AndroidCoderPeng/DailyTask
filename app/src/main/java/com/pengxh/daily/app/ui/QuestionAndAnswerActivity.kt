@@ -1,65 +1,25 @@
 package com.pengxh.daily.app.ui
 
+import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
-import android.widget.TextView
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
-import com.pengxh.daily.app.R
-import com.pengxh.daily.app.adapter.NormalRecyclerAdapter
-import com.pengxh.daily.app.adapter.ViewHolder
 import com.pengxh.daily.app.base.KotlinBaseActivity
 import com.pengxh.daily.app.databinding.ActivityQuestionAndAnswerBinding
-import com.pengxh.daily.app.extensions.readAssetsFile
-import com.pengxh.daily.app.model.QuestionAnAnswer
-import com.pengxh.daily.app.utils.HtmlRenderEngine
+import com.pengxh.daily.app.extensions.show
 
 class QuestionAndAnswerActivity : KotlinBaseActivity<ActivityQuestionAndAnswerBinding>() {
-    private val context = this@QuestionAndAnswerActivity
-    private val gson by lazy { Gson() }
-
-    override fun initEvent() {
-
-    }
-
-    override fun initOnCreate(savedInstanceState: Bundle?) {
-        binding.marqueeView.requestFocus()
-
-        val assetsFile = readAssetsFile("QuestionAndAnswer.json")
-        val dataRows = gson.fromJson<MutableList<QuestionAnAnswer>>(
-            assetsFile, object : TypeToken<MutableList<QuestionAnAnswer>>() {}.type
-        )
-        binding.recyclerView.adapter = object :
-            NormalRecyclerAdapter<QuestionAnAnswer>(R.layout.item_q_a_rv_l, dataRows) {
-            override fun convertView(
-                viewHolder: ViewHolder, position: Int, item: QuestionAnAnswer
-            ) {
-                viewHolder.setText(R.id.questionView, "${position + 1}、${item.question}")
-                val textView = viewHolder.getView<TextView>(R.id.answerView)
-                HtmlRenderEngine.Builder()
-                    .setContext(context)
-                    .setHtmlContent(item.answer)
-                    .setTargetView(textView)
-                    .setOnGetImageSourceListener(object :
-                        HtmlRenderEngine.OnGetImageSourceListener {
-                        override fun imageSource(url: String) {
-
-                        }
-                    }).build().load()
-            }
-        }
-    }
 
     override fun initViewBinding(): ActivityQuestionAndAnswerBinding {
         return ActivityQuestionAndAnswerBinding.inflate(layoutInflater)
-    }
-
-    override fun observeRequestState() {
-
     }
 
     override fun setupTopBarLayout() {
@@ -74,5 +34,51 @@ class QuestionAndAnswerActivity : KotlinBaseActivity<ActivityQuestionAndAnswerBi
 
         WindowInsetsControllerCompat(window, binding.rootView).isAppearanceLightStatusBars = true
         binding.toolbar.setNavigationOnClickListener { finish() }
+    }
+
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun initOnCreate(savedInstanceState: Bundle?) {
+        binding.marqueeView.requestFocus()
+        binding.webView.apply {
+            // 搜索功能由本地页面的 JavaScript 实现，外部页面在浏览器中打开。
+            settings.javaScriptEnabled = true
+            settings.allowFileAccess = false
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(
+                    view: WebView, request: WebResourceRequest
+                ): Boolean {
+                    val uri = request.url
+                    if (uri.scheme == "file" && uri.path == "/android_asset/QuestionAndAnswer.html") {
+                        return false
+                    }
+                    if (uri.scheme == "http" || uri.scheme == "https") {
+                        try {
+                            startActivity(Intent(Intent.ACTION_VIEW, uri))
+                        } catch (e: ActivityNotFoundException) {
+                            "未找到可打开链接的浏览器".show(this@QuestionAndAnswerActivity)
+                        }
+                    } else {
+                        "无法打开此链接".show(this@QuestionAndAnswerActivity)
+                    }
+                    return true
+                }
+            }
+            loadUrl("file:///android_asset/QuestionAndAnswer.html")
+        }
+    }
+
+    override fun observeRequestState() {
+
+    }
+
+    override fun initEvent() {
+
+    }
+
+    override fun onDestroy() {
+        binding.rootView.removeView(binding.webView)
+        binding.webView.destroy()
+        super.onDestroy()
     }
 }

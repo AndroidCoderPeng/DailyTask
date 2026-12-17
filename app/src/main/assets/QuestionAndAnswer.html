@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>常见问题 · DailyTask 帮助中心</title>
+  <style>
+    :root {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+      color: #17243b;
+      background: #f5f7fb;
+      font-synthesis: none;
+      scroll-behavior: smooth;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    a { color: #256dc4; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    a:focus-visible, summary:focus-visible, input:focus-visible {
+      outline: 3px solid #70afff;
+      outline-offset: 3px;
+    }
+    .hero {
+      position: relative;
+      overflow: hidden;
+      color: #fff;
+      background: #101f38;
+    }
+    .hero::before, .hero::after {
+      content: "";
+      position: absolute;
+      border: 1px solid rgba(151, 196, 255, .13);
+      border-radius: 50%;
+      pointer-events: none;
+    }
+    .hero::before { width: 440px; height: 440px; right: 3%; top: -250px; box-shadow: 0 0 0 65px rgba(106, 170, 255, .04), 0 0 0 130px rgba(106, 170, 255, .03); }
+    .hero::after { width: 210px; height: 210px; right: 24%; bottom: -180px; }
+    .wrap { width: min(1120px, calc(100% - 48px)); margin: 0 auto; }
+    .hero-inner { position: relative; z-index: 1; padding: 32px 0 72px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; color: #fff; font-size: 15px; font-weight: 750; letter-spacing: .01em; }
+    .brand:hover { text-decoration: none; }
+    .brand-mark { display: grid; width: 32px; height: 32px; place-items: center; border-radius: 10px; background: #3399ff; font-size: 13px; letter-spacing: -.05em; }
+    .brand-divider { width: 1px; height: 16px; background: #526179; margin: 0 4px; }
+    .brand-caption { color: #a7b9d1; font-size: 13px; font-weight: 400; }
+    .hero-copy { margin-top: 66px; max-width: 700px; }
+    .eyebrow { margin: 0 0 16px; color: #8bc4ff; font-size: 12px; font-weight: 700; letter-spacing: .18em; }
+    h1 { margin: 0; font-size: clamp(36px, 5vw, 52px); line-height: 1.2; letter-spacing: -.04em; }
+    .hero-copy > p:last-child { margin: 18px 0 0; color: #b7c8dd; font-size: 16px; line-height: 1.8; }
+    .search-wrap { position: relative; max-width: 620px; margin-top: 30px; }
+    .search-icon { position: absolute; left: 19px; top: 50%; width: 19px; height: 19px; transform: translateY(-50%); color: #74869c; pointer-events: none; }
+    .search-wrap input { display: block; width: 100%; height: 58px; padding: 0 20px 0 50px; border: 1px solid rgba(255,255,255,.25); border-radius: 12px; background: #fff; color: #17243b; font: inherit; box-shadow: 0 12px 32px rgba(0,0,0,.12); }
+    .search-wrap input::placeholder { color: #8998a9; }
+    .layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 48px; align-items: start; padding-top: 48px; padding-bottom: 90px; }
+    .sidebar { position: sticky; top: 32px; }
+    .side-label { margin: 0 0 15px 12px; color: #92a0b2; font-size: 11px; font-weight: 700; letter-spacing: .15em; }
+    .nav { display: grid; gap: 4px; }
+    .nav a { display: flex; align-items: center; gap: 11px; padding: 11px 12px; border-radius: 9px; color: #53647b; font-size: 14px; font-weight: 600; }
+    .nav a:hover { background: #e8f1ff; color: #2672ce; text-decoration: none; }
+    .nav-num { color: #9daabc; font-size: 11px; font-weight: 700; }
+    .side-note { margin-top: 38px; padding: 17px; border: 1px solid #dfe9f6; border-radius: 12px; background: #edf5ff; color: #63758c; font-size: 12px; line-height: 1.8; }
+    .side-note strong { display: block; margin-bottom: 5px; color: #2f6fb6; font-size: 13px; }
+    .content-head { display: flex; justify-content: space-between; align-items: end; gap: 16px; padding-bottom: 24px; border-bottom: 1px solid #e4e9f1; }
+    .content-head h2 { margin: 0; font-size: 24px; letter-spacing: -.03em; }
+    .content-head p { margin: 7px 0 0; color: #8190a3; font-size: 13px; }
+    .count { flex: none; color: #8896a8; font-size: 12px; }
+    .faq-section { scroll-margin-top: 28px; margin-top: 38px; }
+    .section-title { display: flex; align-items: baseline; gap: 12px; margin: 0 0 15px; font-size: 16px; }
+    .section-title span { color: #9ba9b9; font-size: 11px; font-weight: 700; letter-spacing: .08em; }
+    .faq-list { display: grid; gap: 10px; }
+    details { border: 1px solid #e6ebf2; border-radius: 12px; background: #fff; box-shadow: 0 3px 12px rgba(33, 54, 81, .025); }
+    details[open] { border-color: #cfe2fa; box-shadow: 0 8px 24px rgba(40, 100, 170, .06); }
+    summary { display: flex; align-items: center; gap: 14px; min-height: 70px; padding: 20px 22px; cursor: pointer; list-style: none; font-size: 15px; font-weight: 700; line-height: 1.6; }
+    summary::-webkit-details-marker { display: none; }
+    .q-mark { display: grid; flex: none; width: 27px; height: 27px; place-items: center; border-radius: 8px; background: #eef5ff; color: #3987e3; font-size: 13px; }
+    .question { flex: 1; }
+    .toggle { flex: none; width: 22px; height: 22px; display: grid; place-items: center; color: #91a0b2; font-size: 22px; font-weight: 400; line-height: 1; }
+    .toggle::before { content: "+"; }
+    details[open] .toggle::before { content: "−"; color: #3987e3; }
+    .answer { padding: 0 22px 22px 63px; color: #5d6e83; font-size: 14px; line-height: 1.9; overflow-wrap: anywhere; }
+    .answer p { margin: 0; }
+    .answer p + p, .answer ol + p, .answer ul + p { margin-top: 12px; }
+    .answer ol, .answer ul { margin: 8px 0 0; padding-left: 21px; }
+    .answer li + li { margin-top: 5px; }
+    .answer strong { color: #334b69; }
+    .note { margin-top: 14px !important; padding: 11px 14px; border-left: 3px solid #70afff; border-radius: 0 7px 7px 0; background: #f3f8ff; color: #506b8b; }
+    .empty { margin: 34px 0; padding: 32px; border: 1px dashed #d5dfeb; border-radius: 12px; text-align: center; color: #8190a3; font-size: 14px; }
+    [hidden] { display: none !important; }
+    footer { border-top: 1px solid #e5eaf1; color: #96a2b1; font-size: 12px; }
+    .footer-inner { display: flex; justify-content: space-between; gap: 16px; padding: 24px 0; }
+    footer a { color: #71859d; }
+    @media (max-width: 720px) {
+      .wrap { width: min(100% - 32px, 600px); }
+      .hero-inner { padding: 16px 0 20px; }
+      .hero-copy { margin-top: 16px; }
+      .hero-copy h1 { font-size: 26px; }
+      .eyebrow, .hero-copy > p:last-child { display: none; }
+      .search-wrap { margin-top: 16px; }
+      .search-icon { left: 15px; width: 16px; height: 16px; }
+      .search-wrap input { height: 42px; padding-left: 40px; font-size: 13px; }
+      .layout { display: block; padding-top: 30px; padding-bottom: 60px; }
+      .sidebar { position: static; margin-bottom: 32px; }
+      .side-label, .side-note { display: none; }
+      .nav { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 4px; }
+      .nav a { flex: none; padding: 9px 12px; border: 1px solid #e4eaf2; background: #fff; font-size: 13px; }
+      .nav-num { display: none; }
+      .content-head h2 { font-size: 21px; }
+      .faq-section { margin-top: 30px; }
+      summary { padding: 17px 16px; font-size: 14px; }
+      .answer { padding: 0 16px 19px 57px; }
+      .footer-inner { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap hero-inner">
+      <a class="brand" href="https://github.com/AndroidCoderPeng/DailyTask">
+        <span class="brand-mark">DT</span><span>DailyTask</span><span class="brand-divider"></span><span class="brand-caption">帮助中心</span>
+      </a>
+      <div class="hero-copy">
+        <p class="eyebrow">DAILYTASK HELP CENTER</p>
+        <h1>有什么可以帮你？</h1>
+        <p>从首次使用到日常排障，常见问题都整理在这里。<br>希望每一次打卡，都能更省心一点。</p>
+      </div>
+      <div class="search-wrap" id="search-wrap" hidden>
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 4 4" stroke-linecap="round"></path></svg>
+        <input id="search" type="search" placeholder="搜索问题或关键词，如「邮箱」「通知」" aria-label="搜索常见问题">
+      </div>
+    </div>
+  </header>
+
+  <div class="wrap layout">
+    <aside class="sidebar" aria-label="问题分类">
+      <p class="side-label">BROWSE BY TOPIC</p>
+      <nav class="nav">
+        <a href="#getting-started"><span class="nav-num">01</span>开始使用</a>
+        <a href="#configuration"><span class="nav-num">02</span>消息与服务配置</a>
+        <a href="#daily-use"><span class="nav-num">03</span>日常使用</a>
+        <a href="#troubleshooting"><span class="nav-num">04</span>问题排查</a>
+      </nav>
+      <div class="side-note"><strong>使用前的小提醒</strong>请保持打卡手机亮屏，并确认目标应用已开启极速打卡。</div>
+    </aside>
+
+    <main>
+      <div class="content-head">
+        <div><h2>常见问题</h2><p>选择问题，展开查看详细解答</p></div>
+        <span class="count" id="count" aria-live="polite">共 13 个问题</span>
+      </div>
+
+      <section class="faq-section" id="getting-started">
+        <h3 class="section-title">开始使用 <span>GETTING STARTED</span></h3>
+        <div class="faq-list">
+          <details>
+            <summary><span class="q-mark">Q</span><span class="question">怎么使用本软件？</span><span class="toggle" aria-hidden="true"></span></summary>
+            <div class="answer">
+              <p>DailyTask 不对目标应用进行侵入式操作，也不修改定位数据。设置好任务时间后，软件会在指定时间附近调起目标应用，完成自动打卡。</p>
+              <p>首次使用时，系统可能提示「DailyTask 想要打开目标应用」，请勾选<strong>始终允许</strong>。</p>
+              <p class="note">使用期间请保持屏幕常亮。锁屏后重新亮屏不一定能直接进入桌面，可能导致无法调起目标应用。</p>
+            </div>
+          </details>
+          <details>
+            <summary><span class="q-mark">Q</span><span class="question">怎么设置打卡？</span><span class="toggle" aria-hidden="true"></span></summary>
+            <div class="answer"><p>先在目标应用中开启<strong>极速打卡</strong>，再设置任务时间。任务时间不要早于目标应用允许打卡的最早时间，否则可能无法打卡。</p><p>打卡成功或失败后，结果会发送到你设置的邮箱。</p></div>
+          </details>
+          <details>
+            <summary><span class="q-mark">Q</span><span class="question">为什么本软件不能灭屏使用？</span><span class="toggle" aria-hidden="true"></span></summary>
+            <div class="answer"><p>在没有 root 的情况下，虽然可以通过代码点亮屏幕，但不同手机厂商对系统的修改有所不同：部分设备即使没有设置锁屏密码，也不能通过常规方式自动解锁并进入桌面。为了保证使用方式的一致性，DailyTask 需要在亮屏状态下运行。</p></div>
+          </details>
+        </div>
+      </section>
+
+      <section class="faq-section" id="configuration">
+        <h3 class="section-title">消息与服务配置 <span>CONFIGURATION</span></h3>
+        <div class="faq-list">
+          <details>
+            <summary><span class="q-mark">Q</span><span class="question">怎么获取邮箱授权码？</span><span class="toggle" aria-hidden="true"></span></summary>
+            <div class="answer"><p>以 QQ 邮箱为例：</p><ol><li>登录 QQ 邮箱网页版，进入「设置 → 账号」。</li><li>开启「IMAP/SMTP 服务」，按提示向指定号码发送短信完成验证。</li><li>将生成的授权码填入 DailyTask 的邮箱渠道配置。</li></ol><p class="note">授权码不是邮箱密码。发件箱和收件箱可以使用同一个邮箱。</p></div>
+          </details>
+          <details>
+            <summary><span class="q-mark">Q</span><span class="question">支持什么邮箱？</span><span class="toggle" aria-hidden="true"></span></summary>
+            <div class="answer"><p>发件箱目前只测试过 QQ 邮箱；收件箱使用国内邮箱一般都可以。</p></div>
+          </details>
+          <details>
+            <summary><span class="q-mark">Q</span><span class="question">怎么获取企业微信 key？</span><span class="toggle" aria-hidden="true"></span></summary>
+            <div class="answer"><ol><li>登录企业微信并创建群聊，可以使用小号。群成员须全部为企业微信用户，否则右上角可能没有「设置」功能。</li><li>进入「群聊设置 → 消息推送」，配置名称并复制生成的 webhook 地址。</li><li>将地址末尾的 <strong>key 参数值</strong>填入 DailyTask 的企业微信渠道配置。</li></ol><p class="note">企业微信渠道需要先测试发送成功，配置才会保存。</p></div>
+          </details>
+          <details>
+            <summary><span class="q-mark">Q</span><span class="question">怎么申请 MQTT 服务器？</span><span class="toggle" aria-hidden="true"></span></summary>
+            <div class="answer">
+              <p>推荐自备 EMQX Cloud Serverless 实例，每个账号都有免费额度：</p>
+              <ol>
+                <li>登录 EMQX Cloud 控制台，在「项目管理」中新建项目，名称和备注可自行填写。</li>
+                <li>回到「项目概览」，在「EMQX Broker」卡片点击「+新建」，选择「Serverless」，区域任选，其他选项保持默认，再点击「立即部署」。部署成功的邮件可忽略。</li>
+                <li>进入部署概览的「MQTT 连接信息」，记下连接地址和 TLS 端口（8883）；页面上的 CA 证书无需下载。</li>
+                <li>在左侧「访问控制 → 认证」中点击「创建」，选择「Username（用户名密码）」，自行设置用户名和密码并保存。<strong>不创建认证，连接会被拒绝。</strong></li>
+                <li>打开 DailyTask 设置页的「MQTT 服务器」，填入地址、端口、用户名和密码，点击「测试连接」。连接成功后才会保存，配置仅存于本机。</li>
+              </ol>
+              <p>配置完成后，绑定页二维码会自动携带服务器信息，指令端扫码即可获取，无需另行配置。你还可以在「消息渠道」中选择 MQTT，让指令端接收打卡结果与告警；也可以继续使用企业微信或 QQ 邮箱渠道。</p>
+              <p class="note">不想自备服务器时，可将配置全部留空，使用默认公共实例。如需恢复默认，点击「恢复默认公共服务器」，重启应用后生效。</p>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <section class="faq-section" id="daily-use">
+        <h3 class="section-title">日常使用 <span>DAILY USE</span></h3>
+        <div class="faq-list">
+          <details>
+            <summary><span class="q-mark">Q</span><span class="question">非工作日怎么停止循环任务？</span><span class="toggle" aria-hidden="true"></span></summary>
+            <div class="answer"><p>可以通过远程消息启动或停止任务：</p><ol><li>在打卡手机上安装 QQ、微信、TIM 或支付宝中的任意一款，登录小号并开启通知监听。</li><li>使用大号向该应用中的小号发送「启动」或「停止」。</li></ol><p>无论操作成功与否，都会收到反馈邮件，请留意邮箱。</p></div>
+          </details>
+          <details>
+            <summary><span class="q-mark">Q</span><span class="question">手机耗电快怎么处理？</span><span class="toggle" aria-hidden="true"></span></summary>
+            <div class="answer"><p>可以将屏幕亮度调至最低，下班后为手机充电，或使用智能插座供电。也可以在主界面按<strong>音量减小键</strong>，显示伪装灭屏。</p></div>
+          </details>
+          <details>
+            <summary><span class="q-mark">Q</span><span class="question">怎么删除设置好的定时任务？</span><span class="toggle" aria-hidden="true"></span></summary>
+            <div class="answer"><p>长按任务列表中的对应任务，然后选择删除即可。</p></div>
+          </details>
+        </div>
+      </section>
+
+      <section class="faq-section" id="troubleshooting">
+        <h3 class="section-title">问题排查 <span>TROUBLESHOOTING</span></h3>
+        <div class="faq-list">
+          <details>
+            <summary><span class="q-mark">Q</span><span class="question">收不到打卡成功的邮件，怎么处理？</span><span class="toggle" aria-hidden="true"></span></summary>
+            <div class="answer"><p>请先确认已开启通知监听，否则软件无法监听打卡成功通知。若仍无法收到邮件，可以尝试：</p><ol><li>结束并重新启动 DailyTask，关闭通知监听后再重新开启。</li><li>随便发送一条消息到打卡手机，检查 DailyTask 的「所有通知」中是否出现该消息。</li><li>如果能看到消息，说明通知监听正常；否则请重复上述操作。</li></ol></div>
+          </details>
+          <details>
+            <summary><span class="q-mark">Q</span><span class="question">通知监听已开启，依旧收不到打卡成功的邮件？</span><span class="toggle" aria-hidden="true"></span></summary>
+            <div class="answer"><p>如果能收到目标应用的普通通知，却收不到打卡通知，可能是企业管理员关闭了打卡通知。此时可以选择手动打卡，或继续使用工具，但无法收到相应的邮件通知。</p><p><a href="https://github.com/AndroidCoderPeng/DailyTask/issues/27">查看相关问题详情 →</a></p></div>
+          </details>
+          <details>
+            <summary><span class="q-mark">Q</span><span class="question">打卡失败是什么原因？</span><span class="toggle" aria-hidden="true"></span></summary>
+            <div class="answer"><p>可以依次检查以下情况：</p><ol><li>账号是否被自己的另一台手机挤下线。</li><li>目标应用是否已开启极速打卡。</li><li>目标应用内的打卡通知或手机通知是否被关闭。</li><li>是否使用了两台或以上的打卡手机。</li></ol></div>
+          </details>
+        </div>
+      </section>
+      <p class="empty" id="empty" hidden>没有找到相关问题，试试其他关键词。</p>
+    </main>
+  </div>
+
+  <footer>
+    <div class="wrap footer-inner"><span>DailyTask · 让日常任务更简单</span><a href="https://github.com/AndroidCoderPeng/DailyTask">访问 GitHub 项目 →</a></div>
+  </footer>
+  <script>
+    const search = document.getElementById('search');
+    const sections = Array.from(document.querySelectorAll('.faq-section'));
+    const items = Array.from(document.querySelectorAll('.faq-list details'));
+    const count = document.getElementById('count');
+    const empty = document.getElementById('empty');
+
+    document.getElementById('search-wrap').hidden = false;
+    search.addEventListener('input', () => {
+      const query = search.value.trim().toLocaleLowerCase();
+      let visible = 0;
+      items.forEach(item => {
+        const matches = item.textContent.toLocaleLowerCase().includes(query);
+        item.hidden = !matches;
+        if (matches) visible++;
+      });
+      sections.forEach(section => {
+        section.hidden = !section.querySelector('details:not([hidden])');
+      });
+      count.textContent = query ? `找到 ${visible} 个问题` : `共 ${items.length} 个问题`;
+      empty.hidden = visible !== 0;
+    });
+  </script>
+</body>
+</html>
