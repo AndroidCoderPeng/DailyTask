@@ -50,6 +50,16 @@ class MqttCommandTest {
     }
 
     @Test
+    fun helloIncludesDeviceModel() {
+        val hello = CommandFrame.hello("exe-b", "Pixel 9")
+        val args = hello.getAsJsonObject("args")
+        assertEquals("HELLO", hello.get("cmd").asString)
+        assertEquals("exe-b", args.get("execId").asString)
+        assertEquals(1, args.get("proto").asInt)
+        assertEquals("Pixel 9", args.get("model").asString)
+    }
+
+    @Test
     fun receiptRoundTripFields() {
         val receipt = CommandFrame.receipt(
             "exe-b",

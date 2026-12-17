@@ -19,6 +19,15 @@ data class CommandFrame(
     companion object {
         const val CURRENT_VERSION = 1
 
+        fun hello(execId: String, model: String): JsonObject = JsonObject().apply {
+            addProperty("cmd", "HELLO")
+            add("args", JsonObject().apply {
+                addProperty("execId", execId)
+                addProperty("proto", CURRENT_VERSION)
+                addProperty("model", model)
+            })
+        }
+
         // 明文 JSON → 指令帧；不合法返回 null。只能手动解析，不能用Gson直接解析，因为字段缺失或类型不符一律解析失败返回 null。
         fun parse(json: JsonObject): CommandFrame? {
             val v = json.get("v")?.takeIf {

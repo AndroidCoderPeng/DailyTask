@@ -145,13 +145,14 @@ MQTT -. " ⑥ 订阅即得最新状态" .-> C_TR
    使用 Serverless 时额外携带该实例的 `username` / `password`。
 3. 指令端（TaskController）扫码 → 校验 `v` 与 `role` → 保存 `roomId` / `psk` / `execId` →
    本地生成自己的 `ctlId`（随机 hex，仅用于消息 `from`）→ 连接 Broker → 订阅 `up` 与 `state` → 配对完成。
-4. 受控端**每次连接成功（含重连）后**发布一次 `up/hello`：
+4. 受控端**每次连接成功（含重连）后**向 `up` 发布一次 `HELLO`：
    ```json
-   { "cmd":"HELLO", "args":{ "execId":"…", "proto":1 } }
+   { "cmd":"HELLO", "args":{ "execId":"…", "proto":1, "model":"手机型号" } }
    ```
    指令端收到 `HELLO`（AEAD 校验通过且 `roomId` 匹配）→ 确认受控端在线；配对完成但尚未收到
-   `HELLO` 前显示「待受控端上线」。
-5. 受控端记录首次收到的有效指令 `from` 作为指令端标识并展示；两端 UI 均显示对方标识与最近一次配对时间；
+   `HELLO` 前显示「待受控端上线」。加密的 retained `state` 快照也包含 `model`，供晚订阅的指令端读取。
+5. 受控端记录首次收到的有效指令 `from` 作为指令端标识并展示，同时再次发布含手机型号的 `HELLO`；
+   两端 UI 均显示对方标识与最近一次配对时间；
    解除绑定需要在本机主动操作。
 
 > 二维码含 `psk` 与 Broker 凭据，等同通道所有权凭证。拍照留存即等于泄露。重新配对入口放在受控端绑定页

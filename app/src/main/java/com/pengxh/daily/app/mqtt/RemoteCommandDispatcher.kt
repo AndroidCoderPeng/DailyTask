@@ -2,6 +2,7 @@ package com.pengxh.daily.app.mqtt
 
 import android.content.Context
 import android.os.BatteryManager
+import android.os.Build
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.pengxh.daily.app.DailyTaskApplication
@@ -88,19 +89,16 @@ object RemoteCommandDispatcher : MqttTransport.TransportListener {
 
     override fun onConnected() {
         // 方案 3.2 第 4 步：每次连接成功发布一次 HELLO（指令端收到后确认受控端在线）
-        val payload = JsonObject().apply {
-            addProperty("cmd", "HELLO")
-            add("args", JsonObject().apply {
-                addProperty("execId", execId())
-                addProperty("proto", 1)
-            })
-        }
-        publishUp(payload.toString())
+        publishHello()
         publishState(online = true)
         startStateRefreshLoop()
         scope?.launch(Dispatchers.IO) {
             flushPendingEvents()
         }
+    }
+
+    private fun publishHello() {
+        publishUp(CommandFrame.hello(execId(), Build.MODEL).toString())
     }
 
     // 连接恢复后按序补发；单条失败放回队头并终止本轮，等下次重连再试
@@ -424,6 +422,7 @@ object RemoteCommandDispatcher : MqttTransport.TransportListener {
         AppConfig.saveString(Constant.MQTT_CTL_ID_KEY, from)
         LogFileManager.writeLog("首次收到有效通信，配对完成 ctlId=$from")
         _pairedEvents.tryEmit(from)
+        publishHello()
     }
 
     private fun reply(frame: CommandFrame, state: String, text: String, image: JsonObject? = null) {
@@ -449,6 +448,7 @@ object RemoteCommandDispatcher : MqttTransport.TransportListener {
             addProperty("online", online)
             addProperty("execId", execId())
             addProperty("proto", 1)
+            addProperty("model", Build.MODEL)
             addProperty("taskRunning", TaskScheduler.isRunning())
             addProperty("notifListener", app.notificationEnable())
             addProperty("projection", ProjectionSession.isStateActive())
