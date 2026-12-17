@@ -31,6 +31,15 @@
         android:text="用指令端 TaskController 扫码绑定"
         android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
 
+    <TextView
+        android:id="@+id/pairStatusView"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/margin"
+        android:text="等待指令端扫码绑定"
+        android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+        android:textColor="@color/text_secondary_color" />
+
     <Button
         android:id="@+id/resetPairingButton"
         style="@style/Widget.Material3.Button.OutlinedButton"

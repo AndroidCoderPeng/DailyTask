@@ -24,6 +24,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.eclipse.paho.client.mqttv3.MqttMessage
@@ -52,6 +54,9 @@ object RemoteCommandDispatcher : MqttTransport.TransportListener {
     private var cipher: MqttCipher? = null
     private var roomId = ""
     private var stateJob: Job? = null
+
+    private val _pairedEvents = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val pairedEvents = _pairedEvents.asSharedFlow()
 
     /**
      * 服务启动时调用。受控端是二维码生成方，未进过绑定页时 psk 为空、cipher 为 null
@@ -412,10 +417,13 @@ object RemoteCommandDispatcher : MqttTransport.TransportListener {
     }
 
     private fun markPaired(from: String) {
-        if (AppConfig.loadBoolean(Constant.MQTT_PAIRED_KEY, false)) return
+        if (AppConfig.loadBoolean(Constant.MQTT_PAIRED_KEY, false)) {
+            return
+        }
         AppConfig.saveBoolean(Constant.MQTT_PAIRED_KEY, true)
         AppConfig.saveString(Constant.MQTT_CTL_ID_KEY, from)
         LogFileManager.writeLog("首次收到有效通信，配对完成 ctlId=$from")
+        _pairedEvents.tryEmit(from)
     }
 
     private fun reply(frame: CommandFrame, state: String, text: String, image: JsonObject? = null) {

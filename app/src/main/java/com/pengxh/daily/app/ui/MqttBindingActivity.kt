@@ -7,6 +7,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import com.google.gson.JsonObject
 import com.google.zxing.BarcodeFormat
@@ -21,6 +22,7 @@ import com.pengxh.daily.app.mqtt.RemoteCommandDispatcher
 import com.pengxh.daily.app.utils.AppConfig
 import com.pengxh.daily.app.utils.Constant
 import com.pengxh.daily.app.utils.LogFileManager
+import kotlinx.coroutines.launch
 import java.security.SecureRandom
 
 /**
@@ -54,6 +56,12 @@ class MqttBindingActivity : KotlinBaseActivity<ActivityMqttBindingBinding>() {
 
     override fun initOnCreate(savedInstanceState: Bundle?) {
         renderQrCode()
+        renderPairStatus()
+        lifecycleScope.launch {
+            RemoteCommandDispatcher.pairedEvents.collect {
+                renderPairStatus()
+            }
+        }
     }
 
     private fun renderQrCode() {
@@ -115,6 +123,14 @@ class MqttBindingActivity : KotlinBaseActivity<ActivityMqttBindingBinding>() {
         return Bitmap.createBitmap(pixels, QR_SIZE, QR_SIZE, Bitmap.Config.ARGB_8888)
     }
 
+    private fun renderPairStatus() {
+        val paired = AppConfig.loadBoolean(Constant.MQTT_PAIRED_KEY, false)
+        binding.pairStatusView.text = if (paired) "已配对，指令端已连接" else "等待指令端扫码绑定"
+        binding.pairStatusView.setTextColor(
+            getColor(if (paired) R.color.theme_color else R.color.text_secondary_color)
+        )
+    }
+
     override fun observeRequestState() {
 
     }
@@ -141,6 +157,7 @@ class MqttBindingActivity : KotlinBaseActivity<ActivityMqttBindingBinding>() {
         AppConfig.saveBoolean(Constant.MQTT_PAIRED_KEY, false)   // 通道凭据已轮换，旧配对作废
         LogFileManager.writeLog("重置配对凭据 roomId=$roomId")
         renderQrCode()
+        renderPairStatus()
         RemoteCommandDispatcher.rebind(this)
     }
 }
