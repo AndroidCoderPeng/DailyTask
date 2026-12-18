@@ -90,7 +90,7 @@ android {
 
     applicationVariants.configureEach {
         outputs.configureEach {
-            outputFileName = "DT_${getBuildDate()}_${android.defaultConfig.versionName}.apk"
+            outputFileName = "DT_${getBuildDate()}_${android.defaultConfig.versionName}_alpha.apk"
         }
     }
 }
